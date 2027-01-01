@@ -22,7 +22,12 @@ function shuffle<T>(s: GameState, list: T[]): T[] {
 export const slotsUsed = (c: Cache) => c.supplies.length + c.subKits.length + c.kits.length * config.completeKitSlots;
 export const hasRoom = (c: Cache) => slotsUsed(c) < c.capacity;
 export const deckSize = (p: Player) => p.deck.length + p.hand.length + p.played.length + p.discard.length;
-export const actOf = (round: number) => Math.min(acts.length - 1, Math.floor((round - 1) / config.roundsPerAct));
+export function actOf(round: number): number {
+  let left = round;
+  const i = acts.findIndex((act) => (left -= act.rounds) <= 0);
+  return i < 0 ? acts.length - 1 : i;
+}
+export const firstRound = (act: number) => acts.slice(0, act).reduce((n, a) => n + a.rounds, 1);
 export const alive = (p: Player) => p.family.filter((f) => f.alive).length;
 
 /** Whether a sub-kit has been built here, alone or inside a complete kit. */
@@ -30,17 +35,11 @@ export const built = (c: Cache, subKit: string) =>
   c.subKits.includes(subKit) || c.kits.some((k) => disasters[k].needs.includes(subKit));
 
 /** Removes what a sub-kit needs from `left` and returns it, or null if it can't be made. */
-function takeFor(left: string[], id: string, useWild: boolean): string[] | null {
-  const rest = [...left];
-  const uses: string[] = [];
-  for (const need of subKits[id].needs) {
-    let at = rest.indexOf(need);
-    if (at < 0 && useWild) at = rest.findIndex((x) => supplies[x].wild);
-    if (at < 0) return null;
-    uses.push(...rest.splice(at, 1));
-  }
-  left.splice(0, left.length, ...rest);
-  return uses;
+function takeFor(left: string[], id: string): string[] | null {
+  const { needs } = subKits[id];
+  if (!needs.every((n) => left.includes(n))) return null;
+  for (const n of needs) left.splice(left.indexOf(n), 1);
+  return needs;
 }
 
 /**
@@ -50,15 +49,12 @@ function takeFor(left: string[], id: string, useWild: boolean): string[] | null 
 export function protection(c: Cache, needs: string[], hand: string[] = []) {
   const left = [...hand.filter(isSupply), ...c.supplies];
   const uses: string[] = [];
-  const covered = new Set(needs.filter((n) => built(c, n)));
-  for (const wild of [false, true]) {
-    for (const n of needs) {
-      if (covered.has(n)) continue;
-      const spent = takeFor(left, n, wild);
-      if (spent) { covered.add(n); uses.push(...spent); }
-    }
+  const covered: string[] = [];
+  for (const n of needs) {
+    const spent = built(c, n) ? [] : takeFor(left, n);
+    if (spent) { covered.push(n); uses.push(...spent); }
   }
-  return { covered: needs.filter((n) => covered.has(n)), missing: needs.filter((n) => !covered.has(n)), uses };
+  return { covered, missing: needs.filter((n) => !covered.includes(n)), uses };
 }
 /** What the pending warning asks for, or nothing. */
 export const pendingNeeds = (s: GameState) => (s.pending ? disasters[s.pending.disaster].severity[s.pending.severity] : []);
@@ -69,14 +65,12 @@ export function buildAll(s: GameState, cache: Cache): { cache: Cache; made: stri
   const made: string[] = [];
   const uses: string[] = [];
   const order = [...new Set([...pendingNeeds(s), ...Object.keys(subKits)])];
-  for (const wild of [false, true]) {
-    for (const id of order) {
-      const spent = built(c, id) ? null : takeFor(c.supplies, id, wild);
-      if (!spent) continue;
-      uses.push(...spent);
-      c.subKits.push(id);
-      made.push(subKits[id].name);
-    }
+  for (const id of order) {
+    const spent = built(c, id) ? null : takeFor(c.supplies, id);
+    if (!spent) continue;
+    uses.push(...spent);
+    c.subKits.push(id);
+    made.push(subKits[id].name);
   }
   for (const [id, d] of Object.entries(disasters)) {
     if (c.kits.includes(id) || !d.needs.every((n) => built(c, n)) || !d.needs.some((n) => c.subKits.includes(n))) continue;
@@ -87,15 +81,13 @@ export function buildAll(s: GameState, cache: Cache): { cache: Cache; made: stri
   return { cache: c, made, uses };
 }
 
-/** Sets in hand that a Field kit could build, each with the supplies it would use. Duct tape only fills in when needed. */
+/** The set in hand that a Field kit would build, those a warning asks for first. */
 export function fieldKit(s: GameState, p: Player): { id: string; uses: string[] } | null {
   const cache = p.caches[p.active];
   if (!hasRoom(cache)) return null;
-  for (const wild of [false, true]) {
-    for (const id of new Set([...pendingNeeds(s), ...Object.keys(subKits)])) {
-      const uses = built(cache, id) ? null : takeFor(p.hand.filter(isSupply), id, wild);
-      if (uses) return { id, uses };
-    }
+  for (const id of new Set([...pendingNeeds(s), ...Object.keys(subKits)])) {
+    const uses = built(cache, id) ? null : takeFor(p.hand.filter(isSupply), id);
+    if (uses) return { id, uses };
   }
   return null;
 }
@@ -289,15 +281,15 @@ function playAction(s: GameState, a: Extract<Action, { type: 'play' }>): boolean
 function upcoming(s: GameState, n: number): DoomCard[] {
   const out: DoomCard[] = [];
   const used = s.doomDecks.map(() => 0);
-  let struck = s.pending !== null;
+  let wait = s.pending?.rounds ?? 0;
   for (let round = s.round; out.length < n; round++) {
-    if (struck) { struck = false; continue; }
+    if (wait > 0) { wait--; continue; }
     const act = actOf(round);
     const deck = s.doomDecks[act];
     if (used[act] >= deck.length) deck.unshift(...dealDoom(s, act));
     const card = deck[deck.length - 1 - used[act]++];
     out.push(card);
-    struck = card.kind === 'warning';
+    if (card.kind === 'warning') wait = config.warningRounds;
   }
   return out;
 }
@@ -317,14 +309,15 @@ function revealDoom(s: GameState) {
   s.phase = 'reveal';
   if (s.pending) {
     const { disaster, severity, falseAlarm } = s.pending;
-    s.pending = null;
-    s.doomNow = { kind: falseAlarm ? 'falseAlarm' : 'disaster', disaster, severity };
+    const due = --s.pending.rounds <= 0;
+    s.doomNow = { kind: !due ? 'closer' : falseAlarm ? 'falseAlarm' : 'disaster', disaster, severity };
+    if (due) s.pending = null;
   } else {
     const act = actOf(s.round);
     if (!s.doomDecks[act].length) s.doomDecks[act] = dealDoom(s, act);
     const card = s.doomDecks[act].pop()!;
     s.doomNow = card;
-    if (card.kind === 'warning') s.pending = card;
+    if (card.kind === 'warning') s.pending = { ...card, rounds: config.warningRounds };
     if (card.kind === 'event') applyEvent(s, card.event);
   }
   if (s.doomNow?.kind === 'disaster') { s.phase = 'brace'; s.current = nextAlive(s, 0); }

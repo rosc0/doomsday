@@ -63,24 +63,26 @@ main { display: grid; gap: 8px; padding: 2px 16px 12px; max-width: 1240px; margi
 .family .shield { flex: 0 1 auto; flex-direction: column; align-items: center; background: var(--deep); padding: 4px 8px; }
 
 /* Cards: white supplies, pale actions. Stripes show which disasters a supply is for. */
-.card { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; width: 64px; height: 88px; padding: 6px 1px 12px; border: 2px solid var(--ink); border-radius: 7px; background: #fff; color: var(--ink); text-align: center; font-size: 12px; line-height: 1.05; overflow: hidden; }
+.card { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; width: 64px; height: 88px; padding: 4px 1px 9px; border: 2px solid var(--ink); border-radius: 7px; background: #fff; color: var(--ink); text-align: center; font-size: 12px; line-height: 1.05; overflow: hidden; }
 .card b { font-weight: 700; } .card .icon { width: 30px; height: 30px; }
 .card.action { background: var(--yellow); }
+.pair { display: grid; justify-items: center; gap: 2px; font-size: 11px; font-weight: 600; line-height: 1; } .pair > span { display: flex; align-items: center; gap: 2px; }
+.pair i { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; background: var(--pale); } .pair i.got { background: #2c7a4b; color: #fff; } .pair i .icon { width: 13px !important; height: 13px !important; }
 .card small { position: absolute; inset: auto 0 2px; font-size: 11px; font-weight: 600; }
 .stripes { position: absolute; inset: auto 0 0; display: flex; } .stripes i { flex: 1; height: 7px; }
 .card.back { background: var(--deep); border-color: #fff; color: #fff; box-shadow: 3px 3px 0 -1px var(--deep), 3px 3px 0 1px #fff; padding-bottom: 6px; } .card.back b { font-size: 30px; font-weight: 900; }
 
 .piles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
 .piles button { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 2px; background: none; border: 0; color: #fff; font-size: 13px; }
-.piles button > .card { height: 76px; margin-bottom: 7px; } .piles button > b { font-size: 16px; text-decoration: underline; } .piles button > span { font-weight: 400; }
+.piles button > .card { height: 98px; margin-bottom: 7px; } .piles button > b { font-size: 16px; text-decoration: underline; } .piles button > span { font-weight: 400; }
 .piles button:disabled { background: none; color: #d4e2ef; } .piles button:disabled .card { opacity: .5; } .piles button:disabled b { text-decoration: none; }
 .card.gold { background: var(--yellow); color: var(--ink); border-color: var(--ink); box-shadow: 3px 3px 0 -1px var(--yellow), 3px 3px 0 1px var(--ink); }
 .hand .ready { box-shadow: 0 0 0 3px #6fd397; }
 .card b { text-decoration: none !important; }
 
 footer { position: sticky; bottom: 0; z-index: 2; background: var(--deep); color: #fff; padding: 4px max(12px, calc((100vw - 1000px) / 2)) max(10px, env(safe-area-inset-bottom)); }
-.hand { display: flex; gap: 5px; justify-content: safe center; overflow-x: auto; padding: 8px 2px 4px; min-height: 102px; margin-top: -4px; }
-.hand .card { flex: 1 0 58px; max-width: 76px; height: 90px; font-size: 12px; }
+.hand { display: flex; gap: 5px; justify-content: safe center; overflow-x: auto; padding: 8px 2px 4px; min-height: 124px; margin-top: -4px; }
+.hand .card { flex: 1 0 58px; max-width: 76px; height: 112px; font-size: 12px; }
 .hand [aria-pressed=true] { transform: translateY(-7px); outline: 3px solid #fff; outline-offset: -1px; }
 .hand p { align-self: center; }
 .about { font-size: 14px; line-height: 1.25; min-height: 36px; margin: 4px 0 6px; text-align: center; display: grid; place-content: center; }
@@ -121,17 +123,33 @@ footer { position: sticky; bottom: 0; z-index: 2; background: var(--deep); color
 .tally { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 .tally li { display: flex; align-items: center; gap: 6px; padding: 5px 8px; border: 1px solid #b9c4ce; border-radius: 5px; font-size: 14px; line-height: 1.1; } .tally .action { background: var(--yellow); border-color: var(--yellow); } .tally b { margin-left: auto; } .tally .icon { width: 20px; height: 20px; }
 .look { display: grid; gap: 8px; margin-top: 12px; }
-.look button { display: flex; align-items: center; gap: 12px; text-align: left; font-weight: 400; padding: 8px; } .look .card { flex: none; }
+.look { gap: 6px; } .look button { display: flex; align-items: center; gap: 12px; text-align: left; font-weight: 400; font-size: 14px; padding: 6px 12px; min-height: 58px; } .look b { display: block; font-size: 16px; } .look .icon { width: 30px; height: 30px; } .look .action { background: var(--yellow); }
 .recipe { margin-top: 12px; font-size: 14px; } .recipe h3 { display: flex; align-items: center; gap: 8px; color: #fff; padding: 6px 10px; border-radius: 6px; margin: 0; }
 .recipe > div { display: grid; grid-template-columns: 9em 1fr; gap: 8px; padding: 5px 2px; border-bottom: 1px solid #cbd6e0; } .recipe p { padding-top: 5px; } .recipe .ok { color: #12512c; font-weight: 700; }
 
 @media (min-width: 900px) {
   main { grid-template-columns: 1fr 1fr; gap: 24px; max-width: 1032px; }
   header { grid-template-columns: auto 1fr auto; max-width: 1032px; } .standing { grid-row: 1; grid-column: 2; justify-content: center; gap: 32px; font-size: 15px; } nav { grid-column: 3; }
-  .hand .card { flex: 0 0 104px; max-width: none; height: 136px; font-size: 15px; } .hand .card .icon { width: 48px; height: 48px; } .hand { gap: 10px; min-height: 150px; }
+  .hand .card { flex: 0 0 104px; max-width: none; height: 146px; font-size: 15px; } .hand .card > .icon { width: 44px; height: 44px; } .hand { gap: 10px; min-height: 160px; } .hand .pair { font-size: 13px; }
   .about { font-size: 16px; min-height: 24px; } .shelf li { height: 72px; font-size: 15px; } .shelf .icon { width: 30px; height: 30px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } .riffle { display: none; } }
 /* Keeps the hand at the bottom of tall screens. */
 #root { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
 header, main { width: 100%; } main { flex: 1; align-content: start; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* Phones: everything you need for a turn on one screen. */
+@media (max-width: 599px) {
+  header { grid-template-columns: minmax(0, 1fr) auto; padding: 2px 12px 2px 16px; gap: 0 6px; }
+  h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .standing { grid-area: 1 / 1; gap: 6px; font-size: 12px; } .standing em { width: 10px; height: 10px; } nav { grid-area: 1 / 2; } nav .quiet { padding: 6px 4px; }
+  .threat { padding: 8px 12px; gap: 12px; } .threat h2 { font-size: 17px; } .threat p { font-size: 14px; line-height: 1.25; } .needs { margin-top: 4px; } .needs li { padding: 3px 7px 1px; }
+  .threat .sign { width: 54px; height: 54px; } .threat .sign > span { width: 39px; height: 39px; } .threat .sign .icon { width: 23px; height: 23px; }
+  .family li { align-items: center; padding: 0; } .family .figure { width: 24px; height: 30px; } .family li div span { display: none; }
+  .family .shield { flex-direction: row; }
+  .piles button > span:last-child { display: none; } .piles button > .card { height: 92px; margin-bottom: 5px; }
+  .card > .icon { width: 24px; height: 24px; } .hand .card { height: 104px; gap: 4px; } .hand { min-height: 114px; }
+  .pair > span { gap: 1px; } .pair i { width: 17px; }
+  footer { padding-top: 0; } .hand { margin-top: -6px; } .about { margin: 2px 0 5px; }
+  .tabs button { min-height: 40px; }
+}

@@ -3,7 +3,6 @@
   "tablets": { "name": "Tablets" },
   "raft": { "name": "Raft" },
   "rope": { "name": "Rope" },
-  "drybag": { "name": "Dry bag" },
   "radio": { "name": "Radio" },
   "batteries": { "name": "Batteries", "copies": 3 },
   "solar": { "name": "Solar panel" },
@@ -16,9 +15,8 @@
   "medicine": { "name": "Medicine" },
   "extinguisher": { "name": "Fire spray" },
   "blanket": { "name": "Fire blanket" },
-  "respirator": { "name": "Respirator" },
+  "respirator": { "name": "Gas mask" },
   "goggles": { "name": "Goggles" },
   "tent": { "name": "Tent" },
-  "sleepingbag": { "name": "Sleeping bag" },
-  "tape": { "name": "Duct tape", "wild": true }
+  "sleepingbag": { "name": "Sleeping bag" }
 }

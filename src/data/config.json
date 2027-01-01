@@ -1,9 +1,8 @@
 {
-  "roundsPerAct": 5,
   "handSize": 5,
   "actionsPerTurn": 2,
-  "picksPerTurn": 2,
-  "lookAt": 3,
+  "picksPerTurn": 3,
+  "lookAt": 5,
   "startingDeck": {
     "batteries": 1,
     "rope": 1,
@@ -21,7 +20,8 @@
     "Pip"
   ],
   "cacheCapacity": 3,
-  "maxCaches": 3,
+  "maxCaches": 4,
   "completeKitSlots": 2,
-  "copiesPerPlayer": 1
+  "copiesPerPlayer": 1,
+  "warningRounds": 2
 }

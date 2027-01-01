@@ -27,7 +27,7 @@ export function CachePanel({ me, send, showKits }: { me: Player; send: (a: Actio
       <div className="tabs" role="group" aria-label="Your caches">
         {me.caches.map((c, i) => (
           <button key={i} aria-pressed={i === me.active} aria-label={`Cache ${i + 1}, ${slotsUsed(c)} of ${c.capacity} full`} onClick={() => send({ type: 'selectCache', cache: i })}>
-            {me.caches.length > 2 && i !== me.active ? '' : 'Cache '}{me.caches.length > 1 ? `${i + 1} ` : ''}<small>{slotsUsed(c)}/{c.capacity}</small>
+            {me.caches.length > 3 || me.caches.length > 2 && i !== me.active ? '' : 'Cache '}{me.caches.length > 1 ? `${i + 1} ` : ''}<small>{slotsUsed(c)}/{c.capacity}</small>
           </button>
         ))}
         <button className="guide" onClick={showKits}>Kit list</button>

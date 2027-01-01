@@ -4,11 +4,11 @@ import { actions, cardName, isSupply } from '../rules/data.ts';
 import { blocked, createGame, reduce } from '../rules/game.ts';
 import type { Action, GameState } from '../rules/types.ts';
 import { CachePanel } from './CachePanel.tsx';
-import { DeckCount, explain, Face, Piles, Riffle } from './Cards.tsx';
+import { DeckCount, explain, Face, Piles, Riffle, supplyInReach } from './Cards.tsx';
 import { Brace, DeckList, GameOver, Help, KitList, Look, Peek, PickRival, PickSupply, PickTrash, Reveal, Rivals } from './Dialogs.tsx';
 import { Family, Standing, Threat } from './Status.tsx';
 
-const SAVE = 'doomsday-4';
+const SAVE = 'doomsday-5';
 const ME = 0;
 const SEATS = [
   { name: 'You', bot: null },
@@ -89,7 +89,7 @@ export function App() {
         <div className="hand" role="group" aria-label="Your hand">
           {me.hand.map((id, i) => (
             <button key={`${i}-${id}`} aria-pressed={selected === i} onClick={() => setSelected(selected === i ? null : i)}
-              className={`card ${isSupply(id) ? 'supply' : 'action'} ${canStash && isSupply(id) ? 'ready' : ''}`}><Face id={id} /></button>
+              className={`card ${isSupply(id) ? 'supply' : 'action'} ${canStash && isSupply(id) ? 'ready' : ''}`}><Face id={id} have={supplyInReach(me)} /></button>
           ))}
           {!me.hand.length && <p>Your hand is empty.</p>}
         </div>
@@ -104,7 +104,7 @@ export function App() {
         </div>
       </footer>
 
-      {me.look && <Look cards={me.look} keep={(index) => send({ type: 'keep', index })} />}
+      {me.look && <Look cards={me.look} have={supplyInReach(me)} keep={(index) => send({ type: 'keep', index })} />}
       {me.peek && <Peek cards={me.peek} close={() => send({ type: 'closePeek' })} />}
       {game.phase === 'brace' && <Brace key={game.round} game={game} me={me} send={send} />}
       {game.phase === 'reveal' && <Reveal game={game} me={ME} send={send} />}

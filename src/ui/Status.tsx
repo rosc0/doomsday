@@ -48,11 +48,11 @@ export function Threat({ game, me }: { game: GameState; me: Player }) {
       <Sign id={pending.disaster} />
       <div>
         <h2>{pending.severity[0].toUpperCase() + pending.severity.slice(1)} {d.name.toLowerCase()} warning</h2>
-        <p>Strikes when this round ends. Your hand counts too.</p>
+        <p>{pending.rounds > 1 ? `${pending.rounds} rounds left to prepare.` : 'Strikes when this round ends.'} Your hand counts too.</p>
         <ul className="needs">
           {needs.map((n) => {
             const ok = covered.includes(n);
-            return <li key={n} className={ok ? 'ok' : ''}>{subKits[n].name}{ok ? ' ready' : ' missing'}</li>;
+            return <li key={n} className={ok ? 'ok' : ''}><span aria-hidden="true">{ok ? '✓' : '✗'}</span> {subKits[n].name}<span className="sr">{ok ? ' ready' : ' missing'}</span></li>;
           })}
         </ul>
       </div>

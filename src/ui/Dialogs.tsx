@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { acts, cardName, config, disasters, events, isSupply, subKits, supplies } from '../rules/data.ts';
-import { alive, built, deckSize, protection, ranking, winners } from '../rules/game.ts';
+import { alive, built, deckSize, firstRound, protection, ranking, winners } from '../rules/game.ts';
 import type { Action, Cache, DoomCard, GameState, Outcome, Player } from '../rules/types.ts';
 import { Shelf } from './CachePanel.tsx';
-import { explain, Face } from './Cards.tsx';
+import { explain } from './Cards.tsx';
 import { Icon, Sign } from './icons.tsx';
 
 type Send = (a: Action) => void;
@@ -29,27 +29,34 @@ function describe(c: DoomCard): { title: string; text: string; sign: string } {
   const d = disasters[c.disaster];
   const what = `${c.severity} ${d.name.toLowerCase()}`;
   const needs = names(d.severity[c.severity]);
+  if (c.kind === 'closer') return { title: `The ${d.name.toLowerCase()} is closer`, text: `A ${what} strikes at the end of next round. You will need: ${needs}.`, sign: c.disaster };
   if (c.kind === 'falseAlarm') return { title: 'False alarm', text: `The ${what} never came.`, sign: c.disaster };
   if (c.kind === 'disaster') return { title: `${what[0].toUpperCase()}${what.slice(1)}`, text: `You need: ${needs}.`, sign: c.disaster };
-  return { title: `Warning: ${what}`, text: `It strikes at the end of next round. You will need: ${needs}.`, sign: c.disaster };
+  return { title: `Warning: ${what}`, text: `You have ${config.warningRounds} rounds. You will need: ${needs}.`, sign: c.disaster };
 }
 
 const list = (words: string[]) => words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
 const survivors = (p: Player) => (p.out ? 'Nobody left' : `${alive(p)} of ${p.family.length} alive`);
 
-export function Look({ cards, keep }: { cards: string[]; keep: (i: number) => void }) {
+export function Look({ cards, have, keep }: { cards: string[]; have: string[]; keep: (i: number) => void }) {
   return (
     <Dialog title="Take one">
       <p>It goes into your hand.{isSupply(cards[0]) && ' The rest go on the face-up pile, where the next family can take them.'}</p>
       <div className="look">
         {cards.map((id, i) => (
-          <button key={i} onClick={() => keep(i)}>
-            <span className={`card ${isSupply(id) ? 'supply' : 'action'}`}><Face id={id} /></span><span>{explain(id)}</span>
+          <button key={i} className={isSupply(id) ? 'supply' : 'action'} onClick={() => keep(i)}>
+            <Icon id={id} /><span><b>{cardName(id)}</b>{isSupply(id) ? kitLines(id, have) : explain(id)}</span>
           </button>
         ))}
       </div>
     </Dialog>
   );
+}
+
+/** Each kit a supply goes into, ticking partners you already have. */
+function kitLines(id: string, have: string[]): string {
+  return Object.values(subKits).filter((k) => k.needs.includes(id)).map((k) =>
+    `${k.name}, with ${list(k.needs.filter((n) => n !== id).map((n) => supplies[n].name.toLowerCase() + (have.includes(n) ? ' ✓' : '')))}`).join('. ');
 }
 
 export function Brace({ game, me, send }: { game: GameState; me: Player; send: Send }) {
@@ -159,7 +166,7 @@ export function PickTrash({ hand, not, pick, cancel }: { hand: string[]; not: nu
       <p>It leaves your deck, and you draw 2 cards.</p>
       <div className="look">
         {hand.map((id, i) => i !== not && !isSupply(id) && (
-          <button key={i} onClick={() => pick(i)}><span className="card action"><Face id={id} /></span><span>{explain(id)}</span></button>
+          <button key={i} className="action" onClick={() => pick(i)}><Icon id={id} /><span><b>{cardName(id)}</b>{explain(id)}</span></button>
         ))}
       </div>
       <button className="wide" onClick={cancel}>Cancel</button>
@@ -249,7 +256,7 @@ export function Help({ close, restart }: { close: () => void; restart: () => voi
         <li><b>Play action cards.</b> You get {config.actionsPerTurn} actions a turn. Stash and Big haul let you cache supplies from your hand. Combine turns a full set into a kit that lasts. Shelving adds cache spots.</li>
         <li><b>Survive.</b> Each round ends with a doom card. In a disaster you use one cache, plus the supplies still in your hand. If anything is missing, you lose someone.</li>
       </ol>
-      <p>Loose supplies are used up when they save you. Built kits last until round {acts.findIndex((a) => a.kitsBreak) * config.roundsPerAct + 1}, then they break when used too.</p>
+      <p>Loose supplies are used up when they save you. Built kits last until round {firstRound(acts.findIndex((a) => a.kitsBreak))}, then they break when used too.</p>
       <p>Disasters keep getting worse. The last family with anyone alive wins.</p>
       <button className="go wide" onClick={close}>Play</button>
       <button className="wide" onClick={restart}>Start a new game</button>

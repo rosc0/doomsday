@@ -1,15 +1,15 @@
 {
   "subKits": {
-    "water": { "name": "Clean water", "needs": ["filter", "tablets"] },
-    "evacuation": { "name": "Evacuation", "needs": ["raft", "rope", "drybag"] },
+    "water": { "name": "Water", "needs": ["filter", "tablets"] },
+    "evacuation": { "name": "Escape", "needs": ["raft", "rope"] },
     "comms": { "name": "Comms", "needs": ["radio", "batteries"] },
-    "power": { "name": "Backup power", "needs": ["solar", "batteries"] },
+    "power": { "name": "Power", "needs": ["solar", "batteries"] },
     "lighting": { "name": "Lighting", "needs": ["torch", "batteries"] },
-    "protective": { "name": "Protective gear", "needs": ["masks", "gloves"] },
-    "sanitation": { "name": "Sanitation", "needs": ["bleach", "soap"] },
+    "protective": { "name": "PPE", "needs": ["masks", "gloves"] },
+    "sanitation": { "name": "Hygiene", "needs": ["bleach", "soap"] },
     "medical": { "name": "Medical", "needs": ["firstaid", "medicine"] },
-    "fire": { "name": "Fire control", "needs": ["extinguisher", "blanket"] },
-    "breathing": { "name": "Clean air", "needs": ["respirator", "goggles"] },
+    "fire": { "name": "Fire", "needs": ["extinguisher", "blanket"] },
+    "breathing": { "name": "Air", "needs": ["respirator", "goggles"] },
     "shelter": { "name": "Shelter", "needs": ["tent", "sleepingbag"] }
   },
   "disasters": {

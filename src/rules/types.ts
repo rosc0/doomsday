@@ -11,8 +11,8 @@ export interface ActionDef {
   /** Goes back to the pile when played, instead of your discard. */
   singleUse?: boolean;
 }
-/** `wild` stands in for any missing supply. `copies` is per player. */
-export interface SupplyDef { name: string; copies?: number; wild?: boolean }
+/** `copies` is per player. */
+export interface SupplyDef { name: string; copies?: number }
 export interface SubKitDef { name: string; needs: string[] }
 export interface DisasterDef { name: string; kit: string; needs: string[]; severity: Record<Severity, string[]> }
 
@@ -52,6 +52,8 @@ export interface Player {
 export type DoomCard =
   | { kind: 'event'; event: string }
   | { kind: 'warning'; disaster: string; severity: Severity; falseAlarm: boolean }
+  /** A warned disaster is one round closer. */
+  | { kind: 'closer'; disaster: string; severity: Severity }
   | { kind: 'disaster'; disaster: string; severity: Severity }
   | { kind: 'falseAlarm'; disaster: string; severity: Severity };
 
@@ -75,7 +77,8 @@ export interface GameState {
   /** Shared supply piles, and a pile of action cards. The end of each is the top. */
   faceDown: string[]; faceUp: string[]; actionPile: string[];
   doomDecks: DoomCard[][];
-  pending: Extract<DoomCard, { kind: 'warning' }> | null;
+  /** The warned disaster, and how many rounds are left before it strikes. */
+  pending: (Extract<DoomCard, { kind: 'warning' }> & { rounds: number }) | null;
   doomNow: DoomCard | null;
   outcomes: Outcome[];
   log: { round: number; player: number; text: string }[];

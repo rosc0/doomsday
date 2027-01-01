@@ -1,6 +1,6 @@
-import { actions, disasters, isSupply, subKits, supplies } from './data.ts';
+import { actions, config, disasters, isSupply, subKits, supplies } from './data.ts';
 import { blocked, buildAll, built, hasRoom, pendingNeeds, protection, ranking, reduce, slotsUsed } from './game.ts';
-import type { Action, GameState, Player } from './types.ts';
+import type { Action, Cache, GameState, Player } from './types.ts';
 
 /** How a bot plays. Bots only use what a person in their seat could see. */
 interface Style {
@@ -9,7 +9,7 @@ interface Style {
   /** How much it wants each action card. A needed supply is worth about 3. */
   likes: Record<string, number>;
 }
-const common = { stash: 2.8, haul: 2.6, combine: 2.2, fieldkit: 1.2, forage: 2.2, coffee: 2, planning: 2.6, shelving: 3.4, trash: 1.8, run: 2.6, hideout: 0.3, barricade: 2, lookout: 1, repack: 0.2, sabotage: 0.8 };
+const common = { stash: 2.8, haul: 2.6, combine: 2.2, fieldkit: 1.2, forage: 2.2, coffee: 2, planning: 2.6, shelving: 3.4, trash: 1.8, run: 2.6, hideout: 2.4, barricade: 2, lookout: 1, repack: 0.2, sabotage: 0.8 };
 export const styles: Record<string, Style> = {
   specialist: { kinds: 1, likes: common },
   generalist: { kinds: 3, likes: { ...common, shelving: 3.8 } },
@@ -18,30 +18,54 @@ export const styles: Record<string, Style> = {
 
 const owned = (p: Player) => [...p.deck, ...p.hand, ...p.played, ...p.discard];
 
+/** Kits a cache is for. Each extra cache takes over some of the disasters, since only one can be used at a time. */
+function plan(p: Player, me: number, cache: number): string[] {
+  const kinds = Object.keys(disasters);
+  const mine = kinds.filter((_, i) => (i + me) % kinds.length % p.caches.length === cache);
+  return [...new Set(mine.flatMap((k) => disasters[k].needs))];
+}
+
+/** The cache that would do best against the coming disaster. */
+function shelterFor(s: GameState, p: Player): Cache {
+  const missing = (c: Cache) => protection(c, pendingNeeds(s), p.hand).missing.length;
+  return s.pending ? [...p.caches].sort((a, b) => missing(a) - missing(b))[0] : p.caches[p.active];
+}
+
 /** How much a card would help, given what is cached and already in the deck. */
 function worth(s: GameState, p: Player, me: number, id: string): number {
   const style = styles[p.bot ?? 'generalist'];
   const mine = owned(p);
   if (!isSupply(id)) {
+    if (id === 'hideout' && p.caches.length + mine.filter((c) => c === id).length >= config.maxCaches) return 0;
+    if (id === 'shelving' && p.caches.every((c) => c.capacity >= (p.caches.length > 1 ? 5 : 9))) return 0;
     const copies = mine.filter((c) => c === id).length;
     return (style.likes[id] ?? 0) / (1 + copies * 0.5);
   }
-  if (supplies[id].wild) return 2.8;
-  const cache = p.caches[p.active];
   const urgent = pendingNeeds(s);
+  // With a disaster coming, only cards within reach count: a copy deep in the deck may not turn up in time.
+  const shelter = shelterFor(s, p);
+  const reach = [...p.hand, ...shelter.supplies];
+  for (const key of protection(shelter, urgent, p.hand).missing) {
+    const { needs } = subKits[key];
+    if (needs.includes(id) && !reach.includes(id)) return needs.some((n) => n !== id && reach.includes(n)) ? 7 : 5;
+  }
   const kinds = Object.keys(disasters);
-  const have = [...cache.supplies, ...mine];
   let best = 0;
   let wantedBy = 0;
-  for (const [key, kit] of Object.entries(subKits)) {
-    if (!kit.needs.includes(id) || built(cache, key)) continue;
-    wantedBy++;
-    const others = kit.needs.filter((n) => n !== id);
-    const progress = others.filter((n) => have.includes(n)).length / others.length;
-    const rank = Math.min(...kinds.map((k, i) => (disasters[k].needs.includes(key) ? (i + kinds.length - me % kinds.length) % kinds.length : 9)));
-    best = Math.max(best, 1.6 + progress * 2 + (urgent.includes(key) ? 2 : 0) + (rank < style.kinds ? 0.6 : 0));
-  }
-  return have.filter((x) => x === id).length >= wantedBy ? 0.1 : best;
+  p.caches.forEach((cache, c) => {
+    const have = [...cache.supplies, ...mine];
+    for (const key of plan(p, me, c)) {
+      const { needs } = subKits[key];
+      if (!needs.includes(id) || built(cache, key)) continue;
+      wantedBy++;
+      const others = needs.filter((n) => n !== id);
+      const progress = others.filter((n) => have.includes(n)).length / others.length;
+      const rank = Math.min(...kinds.map((k, i) => (disasters[k].needs.includes(key) ? (i + kinds.length - me % kinds.length) % kinds.length : 9)));
+      best = Math.max(best, 1.6 + progress * 2 + (urgent.includes(key) ? 2 : 0) + (rank < style.kinds ? 0.6 : 0));
+    }
+  });
+  const held = [...mine, ...p.caches.flatMap((c) => c.supplies)].filter((x) => x === id).length;
+  return held >= wantedBy ? 0.1 : best;
 }
 
 export function botAction(s: GameState): Action {
@@ -66,13 +90,13 @@ export function botAction(s: GameState): Action {
   const usable = p.hand.map((id, i) => ({ id, i })).filter(({ i }) => !blocked(s, p, i));
   // Cards that pay for themselves come first.
   const free = usable.find(({ id }) => !isSupply(id) && (actions[id].actions ?? 0) >= 1
-    && !['stash', 'repack', 'hideout', 'trash'].includes(id) && (id !== 'shelving' || cache.capacity < 9));
+    && !['stash', 'repack', 'trash'].includes(id) && (id !== 'shelving' || cache.capacity < (p.caches.length > 1 ? 5 : 9)));
   if (free && p.stash < 1) return { type: 'play', card: free.i };
   const bin = usable.find(({ id }) => id === 'trash');
   if (bin && p.stash < 1) {
     // Only bins cards it can't use now and doesn't much want.
     const junk = p.hand.map((id, i) => ({ id, i })).filter(({ id, i }) => i !== bin.i && !isSupply(id)
-      && (style.likes[id] < 1.5 || blocked(s, p, i) && style.likes[id] < 2.7));
+      && (style.likes[id] < 1.5 || blocked(s, p, i) && (style.likes[id] < 2.7 || id === 'shelving')));
     junk.sort((a, b) => style.likes[a.id] - style.likes[b.id]);
     if (junk.length) return { type: 'play', card: bin.i, trash: junk[0].i };
   }
@@ -85,40 +109,48 @@ export function botAction(s: GameState): Action {
     if (s.faceDown.length + s.faceUp.length > 1) return { type: 'look', pile: 'supplies' };
   }
 
-  // Spend what is left on the most useful thing in hand. A supply is worth more once it finishes a set.
+  // Spend what is left on the most useful thing in hand, in whichever cache it helps most.
   const urgency = pendingNeeds(s);
-  const gain = ({ id }: { id: string }): number => {
+  const gain = (id: string, at: number): number => {
+    const c = p.caches[at];
     if (isSupply(id)) {
-      const helps = (needs: string[]) => protection(cache, needs).covered.length;
-      const withIt = { ...cache, supplies: [...cache.supplies, id] };
-      const finishes = protection(withIt, urgency).covered.length - helps(urgency);
-      const spare = cache.capacity - slotsUsed(cache);
-      const copies = cache.supplies.filter((x) => x === id).length;
-      const pool = [...cache.supplies, ...owned(p)];
+      const withIt = { ...c, supplies: [...c.supplies, id] };
+      const finishes = protection(withIt, urgency).covered.length - protection(c, urgency).covered.length;
+      const spare = c.capacity - slotsUsed(c);
+      const copies = c.supplies.filter((x) => x === id).length;
+      const pool = [...c.supplies, ...owned(p)];
       let fit = 0;
-      for (const [k, kit] of Object.entries(subKits)) {
-        if (built(cache, k) || !kit.needs.includes(id) || copies > 0 && id !== 'batteries') continue;
-        const others = kit.needs.filter((n) => n !== id);
-        const ready = others.filter((n) => cache.supplies.includes(n)).length / others.length;
-        const coming = others.filter((n) => pool.includes(n)).length / others.length;
+      const urgent = c === shelterFor(s, p) && !c.supplies.includes(id)
+        && urgency.some((key) => !built(c, key) && subKits[key].needs.includes(id));
+      // On the last round before it strikes, holding the supply in hand works just as well.
+      if (urgent && s.pending!.rounds > 1) fit = 6;
+      for (const key of plan(p, me, at)) {
+        const { needs } = subKits[key];
+        if (built(c, key) || !needs.includes(id) || copies > 0 && id !== 'batteries') continue;
+        const others = needs.filter((n) => n !== id);
+        const ready = others.every((n) => c.supplies.includes(n));
+        const coming = others.every((n) => pool.includes(n));
         // Loose ends are only worth shelf space while there is plenty of it.
-        if (ready === 1 || coming === 1 && spare > 0 || spare > 2) fit = Math.max(fit, 1 + ready * 2 + coming);
+        if (ready || coming && spare > 0 || spare > 2) fit = Math.max(fit, 1 + (ready ? 2 : 0) + (coming ? 1 : 0));
       }
-      return supplies[id].wild ? 1.5 + finishes * 3 : fit && fit + finishes * 3;
+      return fit && fit + finishes * 3;
     }
     const { effect, stash } = actions[id];
     if (stash) {
-      const loads = p.hand.filter(isSupply).map((x) => gain({ id: x })).filter((g) => g > 0).sort((a, b) => b - a);
+      const loads = p.hand.filter(isSupply).map((x) => gain(x, at)).filter((g) => g > 0).sort((x, y) => y - x);
       return loads.slice(0, stash).reduce((n, g) => n + g, 0);
     }
-    if (effect === 'build') return buildAll(s, cache).made.length * 2.5;
+    if (effect === 'build') return buildAll(s, c).made.length * 2.5;
     if (effect === 'fieldkit') return 4;
     if (effect === 'shield') return 3;
     if (effect === 'sabotage') return 1;
     return 0;
   };
-  const best = usable.map((u) => ({ ...u, gain: gain(u) })).sort((a, b) => b.gain - a.gain)[0];
+  const options = p.caches.flatMap((_, at) => p.hand.map((id, i) => ({ id, i, at, gain: 0 }))
+    .filter(({ i }) => !blocked(s, { ...p, active: at }, i)).map((o) => ({ ...o, gain: gain(o.id, at) })));
+  const best = options.sort((x, y) => y.gain - x.gain)[0];
   if (!best || best.gain <= 0) return { type: 'endTurn' };
+  if (best.at !== p.active) return { type: 'selectCache', cache: best.at };
   if (isSupply(best.id)) return { type: 'cache', card: best.i };
   const rivals = ranking(s).filter((i) => i !== me && !s.players[i].out && s.players[i].caches.some((c) => c.supplies.length));
   return { type: 'play', card: best.i, target: rivals[0] };
