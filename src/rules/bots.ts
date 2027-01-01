@@ -1,6 +1,6 @@
-import { actions, config, disasters, isSupply, subKits, supplies } from './data.ts';
-import { blocked, buildAll, built, hasRoom, pendingNeeds, protection, ranking, reduce, slotsUsed } from './game.ts';
-import type { Action, Cache, GameState, Player } from './types.ts';
+import { actions, config, disasters, injuries, isSupply, subKits } from './data.ts';
+import { blocked, buildAll, built, defaultChoices, findCure, freeBeds, pendingNeeds, protection, ranking, reduce, slotsUsed } from './game.ts';
+import type { Action, Cache, Choice, GameState, Player } from './types.ts';
 
 /** How a bot plays. Bots only use what a person in their seat could see. */
 interface Style {
@@ -8,12 +8,14 @@ interface Style {
   kinds: number;
   /** How much it wants each action card. A needed supply is worth about 3. */
   likes: Record<string, number>;
+  /** Takes a hit it could have covered, to save supplies, when it can treat the injury. */
+  gambles?: boolean;
 }
-const common = { stash: 2.8, haul: 2.6, combine: 2.2, fieldkit: 1.2, forage: 2.2, coffee: 2, planning: 2.6, shelving: 3.4, trash: 1.8, run: 2.6, hideout: 2.4, barricade: 2, lookout: 1, repack: 0.2, sabotage: 0.8 };
+const common = { stash: 2.8, haul: 2.6, combine: 2.4, blueprint: 1.8, bed: 2.2, fieldkit: 1.2, forage: 2.2, coffee: 2, planning: 2.6, shelving: 3.4, trash: 1.8, run: 2.6, hideout: 2.4, barricade: 2, lookout: 1.6, repack: 0.2, sabotage: 0.8 };
 export const styles: Record<string, Style> = {
   specialist: { kinds: 1, likes: common },
   generalist: { kinds: 3, likes: { ...common, shelving: 3.8 } },
-  engineer: { kinds: 2, likes: { ...common, planning: 3.4, forage: 3, haul: 3.2, sabotage: 0.4 } },
+  engineer: { gambles: true, kinds: 2, likes: { ...common, planning: 3.4, forage: 3, haul: 3.2, sabotage: 0.4 } },
 };
 
 const owned = (p: Player) => [...p.deck, ...p.hand, ...p.played, ...p.discard];
@@ -27,9 +29,12 @@ function plan(p: Player, me: number, cache: number): string[] {
 
 /** The cache that would do best against the coming disaster. */
 function shelterFor(s: GameState, p: Player): Cache {
-  const missing = (c: Cache) => protection(c, pendingNeeds(s), p.hand).missing.length;
+  const missing = (c: Cache) => protection(c, pendingNeeds(s, p), p.hand).missing.length;
   return s.pending ? [...p.caches].sort((a, b) => missing(a) - missing(b))[0] : p.caches[p.active];
 }
+
+/** Supplies that would cure someone and aren't to hand. */
+const curesWanted = (p: Player) => p.family.flatMap((f, i) => (f.hurt && !findCure(p, i) ? [injuries[f.hurt.kind].cure] : []));
 
 /** How much a card would help, given what is cached and already in the deck. */
 function worth(s: GameState, p: Player, me: number, id: string): number {
@@ -39,9 +44,14 @@ function worth(s: GameState, p: Player, me: number, id: string): number {
     if (id === 'hideout' && p.caches.length + mine.filter((c) => c === id).length >= config.maxCaches) return 0;
     if (id === 'shelving' && p.caches.every((c) => c.capacity >= (p.caches.length > 1 ? 5 : 9))) return 0;
     const copies = mine.filter((c) => c === id).length;
+    if (id === 'bed') {
+      if (p.beds + copies >= config.maxBeds) return 0;
+      if (p.family.some((f) => f.hurt && !f.bed) && !p.hand.includes(id)) return 7;
+    }
     return (style.likes[id] ?? 0) / (1 + copies * 0.5);
   }
-  const urgent = pendingNeeds(s);
+  if (curesWanted(p).includes(id)) return 8;
+  const urgent = pendingNeeds(s, p);
   // With a disaster coming, only cards within reach count: a copy deep in the deck may not turn up in time.
   const shelter = shelterFor(s, p);
   const reach = [...p.hand, ...shelter.supplies];
@@ -78,13 +88,27 @@ export function botAction(s: GameState): Action {
   if (s.phase === 'brace' && s.doomNow?.kind === 'disaster') {
     const needs = disasters[s.doomNow.disaster].severity[s.doomNow.severity];
     const missing = p.caches.map((c) => protection(c, needs, p.hand).missing.length);
-    return { type: 'brace', cache: missing.indexOf(Math.min(...missing)) };
+    const cache = missing.indexOf(Math.min(...missing));
+    const choices: Choice[] = defaultChoices(p, cache, needs);
+    if (style.gambles && choices.every((c) => c === 'cover') && freeBeds(p) > 0 && !p.family.some((f) => f.hurt)) {
+      const shelf = p.caches.flatMap((c) => c.supplies);
+      const cheap = needs.findIndex((n) => !built(p.caches[cache], n) && shelf.includes(injuries[subKits[n].hurt].cure));
+      if (cheap >= 0) choices[cheap] = p.family.findIndex((f) => f.alive);
+    }
+    return { type: 'brace', cache, choices };
   }
   if (p.look) {
     const values = p.look.map(value);
     return { type: 'keep', index: values.indexOf(Math.max(...values)) };
   }
   if (p.peek) return { type: 'closePeek' };
+
+  // Look after the hurt, those with least time first.
+  const patients = p.family.map((f, i) => ({ f, i })).filter(({ f }) => f.hurt).sort((a, b) => a.f.hurt!.left - b.f.hurt!.left);
+  for (const { f, i } of patients) {
+    if (f.bed && p.actions > 0 && findCure(p, i)) return { type: 'treat', person: i };
+    if (!f.bed && freeBeds(p) > 0) return { type: 'useBed', person: i };
+  }
 
   const cache = p.caches[p.active];
   const usable = p.hand.map((id, i) => ({ id, i })).filter(({ i }) => !blocked(s, p, i));
@@ -105,12 +129,13 @@ export function botAction(s: GameState): Action {
     const share = mine.filter((id) => !isSupply(id)).length / mine.length;
     const top = s.faceUp[s.faceUp.length - 1];
     if (top && value(top) >= 3) return { type: 'takeFaceUp' };
-    if (share < 0.5 && !s.pending && s.actionPile.length) return { type: 'look', pile: 'actions' };
+    const needBed = patients.length > p.beds && p.beds < config.maxBeds && !p.hand.includes('bed');
+    if ((needBed || share < 0.5 && !s.pending) && s.actionPile.length) return { type: 'look', pile: 'actions' };
     if (s.faceDown.length + s.faceUp.length > 1) return { type: 'look', pile: 'supplies' };
   }
 
   // Spend what is left on the most useful thing in hand, in whichever cache it helps most.
-  const urgency = pendingNeeds(s);
+  const urgency = pendingNeeds(s, p);
   const gain = (id: string, at: number): number => {
     const c = p.caches[at];
     if (isSupply(id)) {
@@ -124,6 +149,7 @@ export function botAction(s: GameState): Action {
         && urgency.some((key) => !built(c, key) && subKits[key].needs.includes(id));
       // On the last round before it strikes, holding the supply in hand works just as well.
       if (urgent && s.pending!.rounds > 1) fit = 6;
+      if (patients.some(({ f }) => injuries[f.hurt!.kind].cure === id) && copies < 1) fit = 7;
       for (const key of plan(p, me, at)) {
         const { needs } = subKits[key];
         if (built(c, key) || !needs.includes(id) || copies > 0 && id !== 'batteries') continue;
@@ -140,7 +166,8 @@ export function botAction(s: GameState): Action {
       const loads = p.hand.filter(isSupply).map((x) => gain(x, at)).filter((g) => g > 0).sort((x, y) => y - x);
       return loads.slice(0, stash).reduce((n, g) => n + g, 0);
     }
-    if (effect === 'build') return buildAll(s, c).made.length * 2.5;
+    if (effect === 'build') return buildAll(c).made.length * 2.5;
+    if (effect === 'assemble') return 4;
     if (effect === 'fieldkit') return 4;
     if (effect === 'shield') return 3;
     if (effect === 'sabotage') return 1;

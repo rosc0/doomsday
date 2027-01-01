@@ -1,16 +1,21 @@
 {
+  "injuries": {
+    "wounded": { "name": "Wounded", "cure": "firstaid" },
+    "sick": { "name": "Sick", "cure": "medicine" },
+    "cold": { "name": "Freezing", "cure": "sleepingbag" }
+  },
   "subKits": {
-    "water": { "name": "Water", "needs": ["filter", "tablets"] },
-    "evacuation": { "name": "Escape", "needs": ["raft", "rope"] },
-    "comms": { "name": "Comms", "needs": ["radio", "batteries"] },
-    "power": { "name": "Power", "needs": ["solar", "batteries"] },
-    "lighting": { "name": "Lighting", "needs": ["torch", "batteries"] },
-    "protective": { "name": "PPE", "needs": ["masks", "gloves"] },
-    "sanitation": { "name": "Hygiene", "needs": ["bleach", "soap"] },
-    "medical": { "name": "Medical", "needs": ["firstaid", "medicine"] },
-    "fire": { "name": "Fire", "needs": ["extinguisher", "blanket"] },
-    "breathing": { "name": "Air", "needs": ["respirator", "goggles"] },
-    "shelter": { "name": "Shelter", "needs": ["tent", "sleepingbag"] }
+    "water": { "name": "Water", "needs": ["filter", "tablets"], "hurt": "sick" },
+    "evacuation": { "name": "Escape", "needs": ["raft", "rope"], "hurt": "wounded" },
+    "comms": { "name": "Comms", "needs": ["radio", "batteries"], "hurt": "wounded" },
+    "power": { "name": "Power", "needs": ["solar", "batteries"], "hurt": "cold" },
+    "lighting": { "name": "Lighting", "needs": ["torch", "batteries"], "hurt": "wounded" },
+    "protective": { "name": "PPE", "needs": ["masks", "gloves"], "hurt": "sick" },
+    "sanitation": { "name": "Hygiene", "needs": ["bleach", "soap"], "hurt": "sick" },
+    "medical": { "name": "Medical", "needs": ["firstaid", "medicine"], "hurt": "sick" },
+    "fire": { "name": "Fire", "needs": ["extinguisher", "blanket"], "hurt": "wounded" },
+    "breathing": { "name": "Air", "needs": ["respirator", "goggles"], "hurt": "sick" },
+    "shelter": { "name": "Shelter", "needs": ["tent", "sleepingbag"], "hurt": "cold" }
   },
   "disasters": {
     "flood": {
@@ -19,7 +24,7 @@
     },
     "blackout": {
       "name": "Blackout", "kit": "Off-grid kit", "needs": ["lighting", "power", "comms"],
-      "severity": { "minor": ["lighting"], "major": ["power", "comms"], "catastrophic": ["lighting", "power", "comms"] }
+      "severity": { "minor": ["lighting"], "major": ["lighting", "power"], "catastrophic": ["lighting", "power", "comms"] }
     },
     "pandemic": {
       "name": "Pandemic", "kit": "Medical preparedness kit", "needs": ["protective", "sanitation", "medical"],

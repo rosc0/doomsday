@@ -11,12 +11,12 @@
   "gloves": { "name": "Gloves" },
   "bleach": { "name": "Bleach" },
   "soap": { "name": "Soap" },
-  "firstaid": { "name": "First aid" },
-  "medicine": { "name": "Medicine" },
+  "firstaid": { "name": "First aid", "copies": 1.5 },
+  "medicine": { "name": "Medicine", "copies": 1.5 },
   "extinguisher": { "name": "Fire spray" },
   "blanket": { "name": "Fire blanket" },
   "respirator": { "name": "Gas mask" },
   "goggles": { "name": "Goggles" },
   "tent": { "name": "Tent" },
-  "sleepingbag": { "name": "Sleeping bag" }
+  "sleepingbag": { "name": "Sleeping bag", "copies": 1.5 }
 }

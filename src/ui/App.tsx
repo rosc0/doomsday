@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { runBots } from '../rules/bots.ts';
 import { actions, cardName, isSupply } from '../rules/data.ts';
-import { blocked, createGame, reduce } from '../rules/game.ts';
+import { blocked, createGame, findCure, freeBeds, reduce } from '../rules/game.ts';
 import type { Action, GameState } from '../rules/types.ts';
 import { CachePanel } from './CachePanel.tsx';
 import { DeckCount, explain, Face, Piles, Riffle, supplyInReach } from './Cards.tsx';
-import { Brace, DeckList, GameOver, Help, KitList, Look, Peek, PickRival, PickSupply, PickTrash, Reveal, Rivals } from './Dialogs.tsx';
-import { Family, Standing, Threat } from './Status.tsx';
+import { Brace, DeckList, GameOver, Help, KitList, Look, Peek, PickRival, PickSupply, Patient, PickTrash, Reveal, Rivals } from './Dialogs.tsx';
+import { Camp, Family, Standing, Threat } from './Status.tsx';
 
-const SAVE = 'doomsday-5';
+const SAVE = 'doomsday-6';
 const ME = 0;
 const SEATS = [
   { name: 'You', bot: null },
@@ -27,6 +27,8 @@ export function App() {
   const [past, setPast] = useState<GameState[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
   const [dialog, setDialog] = useState<'help' | 'kits' | 'rivals' | 'sabotage' | 'repack' | 'trash' | 'deck' | null>(() => (load() ? null : 'help'));
+
+  const [patient, setPatient] = useState<number | null>(null);
 
   useEffect(() => { try { localStorage.setItem(SAVE, JSON.stringify(game)); } catch { /* play on without saving */ } }, [game]);
 
@@ -58,8 +60,12 @@ export function App() {
     send({ type: 'play', card: selected });
   };
   const canStash = me.stash > 0 && me.hand.some((_, i) => isSupply(me.hand[i]) && !blocked(game, me, i));
-  const idle = me.picks < 1 && !canStash && !me.hand.some((_, i) => !blocked(game, me, i));
-  const hint = canStash ? `Choose a supply to cache. ${me.stash} left.`
+  const canTreat = me.family.findIndex((f, i) => f.bed && me.actions > 0 && findCure(me, i));
+  const needsBed = freeBeds(me) > 0 ? me.family.findIndex((f) => f.hurt && !f.bed) : -1;
+  const idle = me.picks < 1 && canTreat < 0 && needsBed < 0 && !canStash && !me.hand.some((_, i) => !blocked(game, me, i));
+  const hint = canTreat >= 0 ? `You can treat ${me.family[canTreat].name}. Tap them.`
+    : needsBed >= 0 ? `${me.family[needsBed].name} needs the bed. Tap them.`
+    : canStash ? `Choose a supply to cache. ${me.stash} left.`
     : idle ? 'Nothing left to do. Your hand stays with you until the doom card.' : me.shuffled ? `Your discards were shuffled into a new deck of ${me.shuffled} cards.` : 'Tap a card to see what it does.';
 
   return (
@@ -74,7 +80,8 @@ export function App() {
       <main>
         <div className="col">
           <Threat game={game} me={me} />
-          <Family family={me.family} shield={me.shield} />
+          <Family me={me} open={setPatient} />
+          <Camp me={me} />
           <Piles game={game} me={me} send={send} />
         </div>
         <CachePanel me={me} send={send} showKits={() => setDialog('kits')} />
@@ -118,6 +125,7 @@ export function App() {
       {dialog === 'trash' && selected !== null && (
         <PickTrash hand={me.hand} not={selected} cancel={close} pick={(trash) => { send({ type: 'play', card: selected, trash }); close(); }} />
       )}
+      {patient !== null && <Patient me={me} person={patient} send={send} close={() => setPatient(null)} />}
       {dialog === 'deck' && <DeckList me={me} close={close} />}
       {dialog === 'kits' && <KitList cache={me.caches[me.active]} close={close} />}
       {dialog === 'rivals' && <Rivals game={game} me={ME} close={close} />}

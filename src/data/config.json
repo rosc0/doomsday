@@ -11,7 +11,7 @@
     "tablets": 1,
     "stash": 3,
     "combine": 1,
-    "coffee": 1
+    "bed": 1
   },
   "family": [
     "Nan",
@@ -19,6 +19,9 @@
     "Sam",
     "Pip"
   ],
+  "roundsToLive": 3,
+  "bedRounds": 2,
+  "maxBeds": 1,
   "cacheCapacity": 3,
   "maxCaches": 4,
   "completeKitSlots": 2,

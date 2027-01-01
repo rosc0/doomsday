@@ -1,5 +1,5 @@
-import { actions, acts, cardName, config, disasters, isSupply, subKits, supplies } from './data.ts';
-import type { Action, Cache, DoomCard, GameState, Player } from './types.ts';
+import { actions, acts, cardName, config, disasters, injuries, isSupply, subKits, supplies } from './data.ts';
+import type { Action, Cache, Choice, DoomCard, GameState, Player, Severity } from './types.ts';
 
 /** Seeded generator kept in the state, so a seed and a list of actions replay the same game. */
 function random(s: GameState): number {
@@ -56,36 +56,68 @@ export function protection(c: Cache, needs: string[], hand: string[] = []) {
   }
   return { covered, missing: needs.filter((n) => !covered.includes(n)), uses };
 }
-/** What the pending warning asks for, or nothing. */
-export const pendingNeeds = (s: GameState) => (s.pending ? disasters[s.pending.disaster].severity[s.pending.severity] : []);
+const severities: Severity[] = ['minor', 'major', 'catastrophic'];
+/** The coming disaster as this player understands it. Without intel, only what it could be. */
+export function threat(s: GameState, p: Player) {
+  if (!s.pending) return null;
+  const { disaster, severity, falseAlarm, rounds, act } = s.pending;
+  const known = p.intel.pending;
+  const { warnings, falseAlarms } = acts[act];
+  const possible = known ? [severity] : severities.filter((x) => warnings.includes(x) || falseAlarms.includes(x));
+  return { disaster, rounds, known, possible, falseAlarm: known ? falseAlarm : falseAlarms.length ? 'maybe' as const : false };
+}
+/** What a player should prepare for: the truth if they know it, otherwise the worst it could be. */
+export function pendingNeeds(s: GameState, p: Player): string[] {
+  const t = threat(s, p);
+  return !t || t.falseAlarm === true ? [] : disasters[t.disaster].severity[t.possible[t.possible.length - 1]];
+}
 
-/** The cache after a Combine, and the supplies it took: sub-kits first, those a warning asks for before others, then complete kits. */
-export function buildAll(s: GameState, cache: Cache): { cache: Cache; made: string[]; uses: string[] } {
+/** A sensible way to face a disaster: cover what you can, and spread the hits over the healthy. */
+export function defaultChoices(p: Player, cache: number, needs: string[]): Choice[] {
+  const { covered } = protection(p.caches[cache], needs, p.hand);
+  const order = p.family.map((f, i) => ({ f, i })).filter(({ f }) => f.alive)
+    .sort((a, b) => Number(!!a.f.hurt) - Number(!!b.f.hurt) || (a.f.hurt?.left ?? 0) - (b.f.hurt?.left ?? 0));
+  const healthy = order.filter(({ f }) => !f.hurt).length;
+  let shields = p.shield;
+  let hits = 0;
+  return needs.map((n) => {
+    if (covered.includes(n)) return 'cover';
+    if (hits >= healthy && shields > 0) { shields--; return 'shield'; }
+    return order[hits++ % order.length].i;
+  });
+}
+
+/** The pile holding the supply that would cure someone, or null. */
+export function findCure(p: Player, person: number): string[] | null {
+  const { hurt } = p.family[person];
+  if (!hurt) return null;
+  return [p.hand, ...p.caches.map((c) => c.supplies)].find((l) => l.includes(injuries[hurt.kind].cure)) ?? null;
+}
+export const freeBeds = (p: Player) => p.beds - p.family.filter((f) => f.bed).length;
+
+/** The cache after a Combine, and the supplies it took. Kits in `first` are made before others. */
+export function buildAll(cache: Cache, first: string[] = []): { cache: Cache; made: string[]; uses: string[] } {
   const c = structuredClone(cache);
   const made: string[] = [];
   const uses: string[] = [];
-  const order = [...new Set([...pendingNeeds(s), ...Object.keys(subKits)])];
-  for (const id of order) {
+  for (const id of new Set([...first, ...Object.keys(subKits)])) {
     const spent = built(c, id) ? null : takeFor(c.supplies, id);
     if (!spent) continue;
     uses.push(...spent);
     c.subKits.push(id);
     made.push(subKits[id].name);
   }
-  for (const [id, d] of Object.entries(disasters)) {
-    if (c.kits.includes(id) || !d.needs.every((n) => built(c, n)) || !d.needs.some((n) => c.subKits.includes(n))) continue;
-    c.subKits = c.subKits.filter((n) => !d.needs.includes(n));
-    c.kits.push(id);
-    made.push(d.kit);
-  }
   return { cache: c, made, uses };
 }
+/** The full kit a Blueprint would make here, or undefined. Comms may come from another full kit. */
+export const fullKit = (c: Cache) => Object.keys(disasters).find((id) => !c.kits.includes(id)
+  && disasters[id].needs.every((n) => built(c, n)) && disasters[id].needs.some((n) => c.subKits.includes(n)));
 
 /** The set in hand that a Field kit would build, those a warning asks for first. */
 export function fieldKit(s: GameState, p: Player): { id: string; uses: string[] } | null {
   const cache = p.caches[p.active];
   if (!hasRoom(cache)) return null;
-  for (const id of new Set([...pendingNeeds(s), ...Object.keys(subKits)])) {
+  for (const id of new Set([...pendingNeeds(s, p), ...Object.keys(subKits)])) {
     const uses = built(cache, id) ? null : takeFor(p.hand.filter(isSupply), id);
     if (uses) return { id, uses };
   }
@@ -101,12 +133,14 @@ export function blocked(s: GameState, p: Player, index: number): string | null {
   if (p.actions < 1) return 'No actions left this turn.';
   if (actions[id].stash) return !p.hand.some(isSupply) ? 'You have no supplies to cache.' : room ? null : 'This cache is full.';
   switch (actions[id].effect) {
-    case 'build': return buildAll(s, p.caches[p.active]).made.length ? null : 'This cache has no full set to combine.';
+    case 'build': return buildAll(p.caches[p.active]).made.length ? null : 'This cache has no full set to combine.';
+    case 'assemble': return fullKit(p.caches[p.active]) ? null : 'This cache needs all 3 small kits for one disaster.';
+    case 'bed': return p.beds < config.maxBeds ? null : `You already have ${config.maxBeds} beds.`;
     case 'repack': return p.caches.some((c) => c.supplies.length) ? null : 'You have no loose supplies to move.';
     case 'fieldkit': return !room ? 'This cache is full.' : fieldKit(s, p) ? null : 'You have no full set in your hand.';
     case 'hideout': return p.caches.length < config.maxCaches ? null : `You already have ${config.maxCaches} caches.`;
     case 'trash': return p.hand.some((x, i) => i !== index && !isSupply(x)) ? null : 'You have no other action card to trash.';
-    case 'sabotage': return s.players.some((r) => r !== p && !r.out && r.caches.some((c) => c.supplies.length)) ? null : 'No rival has loose supplies.';
+    case 'sabotage': return s.players.some((r, i) => i !== s.current && !r.out && r.caches.some((c) => c.supplies.length)) ? null : 'No rival has loose supplies.';
     default: return null;
   }
 }
@@ -145,7 +179,7 @@ function dealDoom(s: GameState, index: number): DoomCard[] {
 export function createGame(seats: { name: string; bot: string | null }[], seed: number): GameState {
   const s: GameState = {
     phase: 'turn', rng: seed, round: 1, current: 0, players: [], faceDown: [], faceUp: [], actionPile: [], doomDecks: [],
-    pending: null, doomNow: null, outcomes: [], log: [],
+    pending: null, doomNow: null, outcomes: [], died: [], log: [],
   };
   s.doomDecks = acts.map((_, i) => dealDoom(s, i));
   const pile = (defs: Record<string, { copies?: number }>) => shuffle(s, Object.entries(defs).flatMap(([id, def]) =>
@@ -155,10 +189,10 @@ export function createGame(seats: { name: string; bot: string | null }[], seed: 
   turnUp(s);
   s.players = seats.map(({ name, bot }) => ({
     name, bot, hand: [], played: [], discard: [],
-    family: config.family.map((who) => ({ name: who, alive: true })),
+    family: config.family.map((who) => ({ name: who, alive: true, hurt: null, bed: false })),
     deck: shuffle(s, Object.entries(config.startingDeck).flatMap(([id, n]) => Array<string>(n).fill(id))),
     caches: [newCache()], active: 0, actions: 0, picks: 0, stash: 0, look: null,
-    shield: 0, handLoss: 0, bonusActions: 0, bonusPicks: 0, peek: null, shuffles: 0, shuffled: 0, out: false, fellOn: null,
+    shield: 0, beds: 0, intel: { pending: false, next: [] }, handLoss: 0, bonusActions: 0, bonusPicks: 0, peek: null, shuffles: 0, shuffled: 0, out: false, fellOn: null,
   }));
   startTurn(s);
   return s;
@@ -246,7 +280,7 @@ function playAction(s: GameState, a: Extract<Action, { type: 'play' }>): boolean
   draw(s, p, card.cards ?? 0);
   switch (card.effect) {
     case 'build': {
-      const result = buildAll(s, p.caches[p.active]);
+      const result = buildAll(p.caches[p.active], pendingNeeds(s, p));
       p.caches[p.active] = result.cache;
       recycle(s, result.uses);
       say(s, s.current, `built ${result.made.join(' and ')}`);
@@ -260,6 +294,15 @@ function playAction(s: GameState, a: Extract<Action, { type: 'play' }>): boolean
       say(s, s.current, `built ${subKits[kit].name}`);
       break;
     }
+    case 'assemble': {
+      const c = p.caches[p.active];
+      const kit = fullKit(c)!;
+      c.subKits = c.subKits.filter((n) => !disasters[kit].needs.includes(n));
+      c.kits.push(kit);
+      say(s, s.current, `built the ${disasters[kit].kit}`);
+      break;
+    }
+    case 'bed': p.beds++; break;
     case 'run':
       for (let i = 0; i < 2; i++) { const found = takeFaceDown(s); if (found) p.hand.push(found); }
       break;
@@ -270,7 +313,13 @@ function playAction(s: GameState, a: Extract<Action, { type: 'play' }>): boolean
       say(s, s.current, 'opened a new cache');
       break;
     case 'expand': p.caches[p.active].capacity += 2; break;
-    case 'peek': p.peek = upcoming(s, 3); break;
+    case 'peek': {
+      const next = upcoming(s, 3);
+      const { pending } = s;
+      p.intel = { pending: !!pending, next };
+      p.peek = pending ? [{ kind: 'warning', disaster: pending.disaster, severity: pending.severity, falseAlarm: pending.falseAlarm }, ...next] : [...next];
+      break;
+    }
     case 'shield': p.shield++; break;
     case 'sabotage': loseRandomSupply(s, a.target!, `the ${p.name}' sabotage`); break;
   }
@@ -306,21 +355,43 @@ function endTurn(s: GameState) {
 
 function revealDoom(s: GameState) {
   s.outcomes = [];
+  s.died = [];
   s.phase = 'reveal';
+  runDownClocks(s);
+  if (nextAlive(s, 0) < 0) { s.doomNow = { kind: 'event', event: 'quiet' }; return; }
   if (s.pending) {
     const { disaster, severity, falseAlarm } = s.pending;
     const due = --s.pending.rounds <= 0;
     s.doomNow = { kind: !due ? 'closer' : falseAlarm ? 'falseAlarm' : 'disaster', disaster, severity };
-    if (due) s.pending = null;
+    if (due) { s.pending = null; for (const p of s.players) p.intel.pending = false; }
   } else {
     const act = actOf(s.round);
     if (!s.doomDecks[act].length) s.doomDecks[act] = dealDoom(s, act);
     const card = s.doomDecks[act].pop()!;
     s.doomNow = card;
-    if (card.kind === 'warning') s.pending = { ...card, rounds: config.warningRounds };
+    for (const p of s.players) p.intel.pending = !!p.intel.next.shift() && card.kind === 'warning';
+    if (card.kind === 'warning') s.pending = { ...card, rounds: config.warningRounds, act };
     if (card.kind === 'event') applyEvent(s, card.event);
   }
   if (s.doomNow?.kind === 'disaster') { s.phase = 'brace'; s.current = nextAlive(s, 0); }
+}
+
+/** Everyone hurt is a round closer to dying. */
+function runDownClocks(s: GameState) {
+  s.players.forEach((p, i) => {
+    for (const f of p.family) {
+      if (!f.hurt || --f.hurt.left > 0) continue;
+      s.died.push({ player: i, name: f.name, kind: f.hurt.kind });
+      if (f.bed) p.beds--;
+      Object.assign(f, { alive: false, hurt: null, bed: false });
+    }
+    checkFallen(s, p);
+  });
+}
+function checkFallen(s: GameState, p: Player) {
+  if (p.out || alive(p)) return;
+  p.out = true;
+  p.fellOn = s.round;
 }
 
 function applyEvent(s: GameState, event: string) {
@@ -337,42 +408,73 @@ function applyEvent(s: GameState, event: string) {
   });
 }
 
-/** Removes the built kits that met these needs. A complete kit breaks as one piece. */
-function breakKits(c: Cache, needs: string[]): string[] {
+/** Removes the built kits that met these needs. Full kits hold unless `full`, and then break as one piece. */
+function breakKits(c: Cache, needs: string[], full: boolean): string[] {
   const broke: string[] = [];
+  const whole = (n: string) => c.kits.find((k) => disasters[k].needs.includes(n));
   for (const n of needs) {
-    if (c.subKits.includes(n)) { c.subKits.splice(c.subKits.indexOf(n), 1); broke.push(subKits[n].name); }
+    if (whole(n) && !full) continue;
+    if (c.subKits.includes(n)) {
+      c.subKits.splice(c.subKits.indexOf(n), 1);
+      broke.push(subKits[n].name);
+    }
   }
-  const met = needs.filter((n) => !broke.includes(subKits[n].name));
-  const worn = c.kits.filter((k) => disasters[k].needs.some((n) => met.includes(n)));
-  c.kits = c.kits.filter((k) => !worn.includes(k));
-  return [...broke, ...worn.map((k) => disasters[k].kit)];
+  if (!full) return broke;
+  const worn = new Set(needs.filter((n) => !broke.includes(subKits[n].name)).flatMap((n) => whole(n) ?? []));
+  c.kits = c.kits.filter((k) => !worn.has(k));
+  return [...broke, ...[...worn].map((k) => disasters[k].kit)];
 }
 
-function brace(s: GameState, index: number): boolean {
+/** Why a plan for facing a disaster isn't allowed, or null. */
+export function badPlan(p: Player, cache: number, needs: string[], choices: Choice[]): string | null {
+  if (!p.caches[cache] || choices.length !== needs.length) return 'Choose what to do about each one.';
+  if (protection(p.caches[cache], needs.filter((_, i) => choices[i] === 'cover'), p.hand).missing.length) return 'You don’t have enough supplies for all of those.';
+  if (choices.filter((c) => c === 'shield').length > p.shield) return 'You don’t have that many barricades.';
+  const people = choices.filter((c) => typeof c === 'number');
+  if (!people.every((i) => p.family[i]?.alive)) return 'They can’t take the hit.';
+  // Nobody soaks up several hits while others stand by.
+  const different = new Set(people).size;
+  return different === people.length || different === alive(p) ? null : 'Each hit needs a different person.';
+}
+
+function brace(s: GameState, index: number, choices: Choice[]): boolean {
   const p = s.players[s.current];
   const doom = s.doomNow;
+  if (doom?.kind !== 'disaster') return false;
+  const needs = disasters[doom.disaster].severity[doom.severity];
+  if (badPlan(p, index, needs, choices)) return false;
   const cache = p.caches[index];
-  if (doom?.kind !== 'disaster' || !cache) return false;
-  const { covered, missing, uses } = protection(cache, disasters[doom.disaster].severity[doom.severity], p.hand);
+  const covered = needs.filter((_, i) => choices[i] === 'cover');
+  const { uses } = protection(cache, covered, p.hand);
   for (const id of uses) {
     const from = p.hand.includes(id) ? p.hand : cache.supplies;
     from.splice(from.indexOf(id), 1);
   }
   recycle(s, uses);
-  const broke = acts[actOf(s.round)].kitsBreak ? breakKits(cache, covered) : [];
-  const saved = missing.length > 0 && p.shield > 0;
-  let lost: string | null = null;
-  if (saved) p.shield--;
-  else if (missing.length) {
-    const living = p.family.filter((f) => f.alive);
-    const who = living[pickIndex(s, living.length)];
-    who.alive = false;
-    lost = who.name;
-  }
-  p.out = alive(p) === 0;
-  if (p.out) p.fellOn = s.round;
-  s.outcomes.push({ player: s.current, covered, missing, saved, lost, usedUp: uses, broke, out: p.out });
+  const act = acts[actOf(s.round)];
+  const broke = act.kitsBreak ? breakKits(cache, covered, !!act.fullKitsBreak) : [];
+  const blocked = choices.filter((c) => c === 'shield').length;
+  p.shield -= blocked;
+  const hurt: { name: string; kind: string }[] = [];
+  const lost: string[] = [];
+  choices.forEach((c, i) => {
+    if (typeof c !== 'number') return;
+    const f = p.family[c];
+    if (!f.alive) return;
+    if (f.hurt) {
+      lost.push(f.name);
+      if (f.bed) p.beds--;
+      Object.assign(f, { alive: false, hurt: null, bed: false });
+    } else {
+      f.hurt = { kind: subKits[needs[i]].hurt, left: config.roundsToLive };
+      hurt.push({ name: f.name, kind: f.hurt.kind });
+    }
+  });
+  checkFallen(s, p);
+  s.outcomes.push({
+    player: s.current, covered, missing: needs.filter((n) => !covered.includes(n)), blocked,
+    hurt: hurt.filter((h) => !lost.includes(h.name)), lost, usedUp: uses, broke, out: p.out,
+  });
   const next = nextAlive(s, s.current + 1);
   if (next >= 0) s.current = next; else s.phase = 'reveal';
   return true;
@@ -394,7 +496,7 @@ export function reduce(state: GameState, action: Action): GameState {
 }
 
 function step(s: GameState, a: Action): boolean {
-  if (a.type === 'brace') return s.phase === 'brace' && brace(s, a.cache);
+  if (a.type === 'brace') return s.phase === 'brace' && brace(s, a.cache, a.choices);
   if (a.type === 'continue') { if (s.phase !== 'reveal') return false; nextRound(s); return true; }
   if (s.phase !== 'turn') return false;
   const p = s.players[s.current];
@@ -445,6 +547,26 @@ function step(s: GameState, a: Action): boolean {
       if (!p.caches[a.cache]) return false;
       p.active = a.cache;
       return true;
+    case 'useBed': {
+      const f = p.family[a.person];
+      if (!f?.hurt || f.bed || freeBeds(p) < 1) return false;
+      f.bed = true;
+      f.hurt.left += config.bedRounds;
+      return true;
+    }
+    case 'treat': {
+      const f = p.family[a.person];
+      const from = f?.bed && p.actions > 0 ? findCure(p, a.person) : null;
+      if (!from) return false;
+      const { cure } = injuries[f.hurt!.kind];
+      from.splice(from.indexOf(cure), 1);
+      recycle(s, [cure]);
+      p.actions--;
+      p.beds--;
+      Object.assign(f, { hurt: null, bed: false });
+      say(s, s.current, `healed ${f.name}`);
+      return true;
+    }
     case 'closePeek': p.peek = null; return true;
     case 'endTurn': endTurn(s); return true;
   }

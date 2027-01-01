@@ -9,7 +9,10 @@
 - **You work from your hand of five.** Caching, combining and opening caches all need the right action card.
 - **The supply piles hold only supplies, and every supply belongs to a kit.** One is face up, and one is face down with a choice from the top five.
 - **Start with one cache, four at most.**
-- **In a disaster you use one cache plus your current hand.** If that doesn't cover everything, you lose one life.
+- **In a disaster you use one cache plus your current hand,** and for each thing it asks for you choose what to spend or who takes the hit.
+- **A hit hurts, it doesn't kill.** You need a medical bed and the right supply, within a few rounds.
+- **Intel matters.** Knowing how bad a disaster is lets you hold supplies back.
+- **Combine makes small kits only.** The full kit needs a rarer card.
 - **Start with a deck of 10 cards and a cache of 3 spots.** An action card adds spots.
 - **Some action cards are one use,** and one trashes other action cards to draw new ones.
 - **Play until everyone else is dead.** No round limit and no points.
@@ -23,42 +26,53 @@ These fill the gaps, and are starting points for playtesting.
 
 | Question | Prototype answer |
 | --- | --- |
-| Lives | Four people, one life each. A failed disaster costs one life, however much is missing. Who dies is random |
+| Injuries | Each missing set tells you how someone gets hurt: wounded (first aid), sick (medicine) or freezing (sleeping bag) |
+| Time to live | 3 rounds, and 2 more once in a bed. At zero they die |
+| Medical bed | One-use card, one in the starting deck in place of Coffee. Each bed is for one patient, and you can have one set up at a time |
+| Treating | Only in the bed. Costs 1 action and the supply, from your hand or any cache |
+| Second hit | Kills someone already hurt. Each hit needs a different person unless everyone left is taking one |
+| Barricade | Blocks one hit, when you choose |
 | A turn | Draw 5, then 2 actions and 3 picks |
 | Your hand | What you don't play stays in hand until the doom card, then is discarded at the start of your next turn |
 | Face-up supplies | A pick takes the top card into your hand now |
 | Face-down supplies | A pick looks at 5 and takes 1 into your hand. The other 4 go face up |
 | Gaining action cards | A separate face-down pile: a pick looks at 5 and takes 1 into your hand. Added so decks can still grow |
 | Caching | Stash caches up to 2 supplies, Big haul up to 3 |
-| Combining | Combine builds every full set in a cache. Field kit builds one straight from your hand. The supplies used go back to the pile |
+| Combining | Combine builds every small kit it can in a cache. Blueprint (2 in the pile) joins a disaster's 3 small kits into the full kit. Field kit builds a small one straight from your hand. The supplies used go back to the pile |
 | Loose supplies | A full set protects you once, split between cache and hand if need be, and is then used up |
-| Built kits | Last until round 15. From then on, a kit breaks when it saves you, so nobody can become safe forever |
+| Built kits | From round 9 a small kit breaks when used. Full kits hold until round 22, then break too |
 | Cache size | Supplies and sub-kits take 1 spot, complete kits take 2. Shelving adds 2 |
-| One-use cards | Shelving, New cache, Supply run, Field kit and Barricade. They go back to the action pile when played |
+| One-use cards | Shelving, New cache, Medical bed, Supply run, Field kit and Barricade. They go back to the action pile when played |
 | Trash | +1 action. Puts another action card from your hand back in the pile, then draws 2 |
 | Shuffling | When your deck runs out mid-draw, your discards become the new deck |
 | Winner | The last family with anyone alive. If the last families fall in the same round, it's a draw |
-| Escalation | Early signs (8 rounds), Things get worse (6), The end (4), then No way back, whose doom deck is all disasters and is dealt again whenever it runs out |
-| Warnings | The disaster strikes at the end of the second round after the warning. Some are false alarms, and later stages have disasters with no warning |
+| Escalation | Early signs (8 rounds), Things get worse (7), The end (6), then No way back, whose doom deck is all disasters and is dealt again whenever it runs out |
+| Warnings | Name the disaster, not its severity, and say it may be a false alarm. It strikes at the end of the second round after the warning. Later stages have disasters with no warning |
+| Lookout | Shows the coming disaster's true severity and the next 3 doom cards, and that stays on screen |
 | Comms | One sub-kit serves both flood and blackout |
 
 ## Balance
 
-From 100 simulated games with four bots (`npm run simulate -- 100`). "Ready" means a family covered everything a disaster asked for, so nobody died.
+From 100 simulated games with four bots (`npm run simulate -- 100`). "Ready" means a family could cover everything a disaster asked for.
 
 | Stage | Ready |
 | --- | --- |
-| Early signs | 69% |
-| Things get worse | 66% |
-| The end | 58% |
-| No way back | 26% |
+| Early signs | 60% |
+| Things get worse | 35% |
+| The end | 30% |
+| No way back | 17% |
 
-By severity: minor 72%, major 43%, catastrophic 20%. Games last 22 to 45 rounds, half of them 32 or fewer, and 13% are draws.
+| Round | 10 | 15 | 20 | 25 | 30 | 35 |
+| --- | --- | --- | --- | --- | --- | --- |
+| People alive per family | 4.0 | 3.8 | 3.6 | 3.2 | 2.0 | 0.7 |
+
+Half of games end by round 34, and about 17% are draws (over 400 games). About two in three injuries are healed.
 
 What the tests showed:
 
-- Extra picks alone make things worse late on, because supplies silt up the deck faster than they can be cached. They help once Stash caches 2.
-- A fourth starting spot, or a sixth card in hand, raises overall readiness by about 7 points. Those are the next levers if the game feels too hard.
-- A third warning round or a third action changes almost nothing.
+- With a bed that lasts forever, nobody died for 20 rounds and then everyone collapsed at once. Making each bed serve one patient, and putting more sudden disasters in the middle of the game, spread the losses out.
+- A bot that sometimes takes a hit on purpose to save supplies wins about as often as the ones that always cover (27% against 22 to 25%, over 400 games), so neither is clearly better.
+- Bots don't use intel to decide when to gamble. That is untested.
+- A fourth starting cache spot or a sixth card in hand are the next levers if it feels too hard.
 
 Left out for now: Food shortage, trading and online play.

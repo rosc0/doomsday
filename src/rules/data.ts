@@ -15,8 +15,11 @@ export const acts = doomData.acts as {
   name: string; rounds: number; events: string[]; warnings: Severity[]; falseAlarms: Severity[]; sudden: Severity[];
   /** Built kits are used up by the disaster they protect from. */
   kitsBreak?: boolean;
+  /** Full kits break too. */
+  fullKitsBreak?: boolean;
 }[];
 
 /** Supplies and actions share one id space. */
 export const isSupply = (id: string) => id in supplies;
 export const cardName = (id: string) => (supplies[id] ?? actions[id]).name;
+export const injuries = kitData.injuries as Record<string, { name: string; cure: string }>;

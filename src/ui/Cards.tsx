@@ -1,7 +1,12 @@
-import { actions, cardName, config, disasters, isSupply, subKits, supplies } from '../rules/data.ts';
+import { actions, cardName, config, disasters, injuries, isSupply, subKits, supplies } from '../rules/data.ts';
 import type { Action, GameState, Player } from '../rules/types.ts';
 import { Icon } from './icons.tsx';
 
+/** Who a supply can treat, if anyone. */
+export function treats(id: string): string {
+  const injury = Object.values(injuries).find((x) => x.cure === id);
+  return injury ? `. Treats someone ${injury.name.toLowerCase()}` : '';
+}
 /** What a card does, in a sentence. */
 export function explain(id: string): string {
   if (!isSupply(id)) return actions[id].text + (actions[id].singleUse ? ' One use, then it leaves your deck.' : '');
@@ -9,7 +14,7 @@ export function explain(id: string): string {
     const rest = k.needs.filter((n) => n !== id).map((n) => supplies[n].name.toLowerCase());
     return `${k.name} (with ${rest.join(' and ')})`;
   });
-  return `For ${list.join(', ')}.`;
+  return `For ${list.join(', ')}${treats(id)}.`;
 }
 /** Disasters a supply helps with, as colour stripes on the card. */
 const helps = (id: string) => Object.entries(disasters)

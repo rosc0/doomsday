@@ -14,6 +14,7 @@ const byAct = acts.map(() => [0, 0]);
 const lengths: number[] = [];
 const firstOut: number[] = [];
 let stuck = 0;
+const fate = { hurt: 0, healed: 0, 'died of injuries': 0, 'killed by a second hit': 0 };
 let draws = 0;
 for (let g = 0; g < games; g++) {
   const seats = base.map((_, i) => base[(i + g) % base.length]).map((bot) => ({ name: bot, bot }));
@@ -26,6 +27,12 @@ for (let g = 0; g < games; g++) {
       for (const o of next.outcomes) { met[next.doomNow.severity][1]++; if (!o.missing.length) met[next.doomNow.severity][0]++; }
       const stage = byAct[actOf(next.round)];
       stage[1] += next.outcomes.length; stage[0] += next.outcomes.filter((o) => !o.missing.length).length;
+    }
+    if (next.phase === 'reveal' && s.phase !== 'reveal') {
+      fate['died of injuries'] += next.died.length;
+      fate.hurt += next.outcomes.reduce((n, o) => n + o.hurt.length, 0);
+      fate['killed by a second hit'] += next.outcomes.reduce((n, o) => n + o.lost.length, 0);
+      fate.healed += next.log.filter((l) => l.text.startsWith('healed')).length;
     }
     s = next;
   }
@@ -53,3 +60,4 @@ console.table(Object.fromEntries(Object.entries(stats).map(([k, t]) => {
 })));
 const rows = [...Object.entries(met), ...byAct.map((n, i) => [acts[i].name, n] as const), ['all', Object.values(met).reduce(([a, b], [c, d]) => [a + c, b + d], [0, 0])] as const];
 for (const [k, [ok, all]] of rows) console.log(`Ready, ${k}: ${Math.round(ok / all * 100)}% of ${all}`);
+console.log(`Per game: ${Object.entries(fate).map(([k, n]) => `${(n / games).toFixed(1)} ${k}`).join(', ')}`);

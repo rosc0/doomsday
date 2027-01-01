@@ -13,13 +13,19 @@ export interface ActionDef {
 }
 /** `copies` is per player. */
 export interface SupplyDef { name: string; copies?: number }
-export interface SubKitDef { name: string; needs: string[] }
+/** `hurt` is what happens to someone who takes the hit when this is missing. */
+export interface SubKitDef { name: string; needs: string[]; hurt: string }
 export interface DisasterDef { name: string; kit: string; needs: string[]; severity: Record<Severity, string[]> }
 
 /** `supplies`, `subKits` and `kits` hold ids; a kit's id is its disaster's. */
 export interface Cache { capacity: number; supplies: string[]; subKits: string[]; kits: string[] }
 
-export interface Person { name: string; alive: boolean }
+export interface Person {
+  name: string; alive: boolean;
+  /** An injury, and how many rounds they have left without treatment. */
+  hurt: { kind: string; left: number } | null;
+  bed: boolean;
+}
 
 export interface Player {
   name: string;
@@ -36,14 +42,18 @@ export interface Player {
   stash: number;
   /** Face-down cards being looked at. One must be kept before anything else. */
   look: string[] | null;
-  /** Lives that will be saved. */
+  /** Hits that can be blocked. */
   shield: number;
+  /** Medical beds, in use or not. */
+  beds: number;
   /** Times the discard pile became a new deck, and how many cards the last one had. */
   shuffles: number; shuffled: number;
   /** Applied to the next turn, then reset. */
   handLoss: number; bonusActions: number; bonusPicks: number;
   /** Doom cards this player is looking at. */
   peek: DoomCard[] | null;
+  /** What this player has learned: the truth about the coming disaster, and the doom cards after it. */
+  intel: { pending: boolean; next: DoomCard[] };
   out: boolean;
   /** The round the last of the family died. */
   fellOn: number | null;
@@ -57,12 +67,16 @@ export type DoomCard =
   | { kind: 'disaster'; disaster: string; severity: Severity }
   | { kind: 'falseAlarm'; disaster: string; severity: Severity };
 
+/** How one thing a disaster asks for is met: with supplies or a kit, a barricade, or the person who takes the hit. */
+export type Choice = 'cover' | 'shield' | number;
+
 export interface Outcome {
   player: number; covered: string[]; missing: string[];
-  /** A barricade saved a life. */
-  saved: boolean;
-  /** Who died, if anyone. */
-  lost: string | null;
+  /** Hits a barricade stopped. */
+  blocked: number;
+  hurt: { name: string; kind: string }[];
+  /** Who died. */
+  lost: string[];
   /** Loose supplies spent, from hand or cache. */
   usedUp: string[];
   /** Names of built kits that broke. */
@@ -70,7 +84,7 @@ export interface Outcome {
 }
 
 export interface GameState {
-  /** turn: `current` is playing. brace: `current` picks a cache. reveal: showing `doomNow`. */
+  /** turn: `current` is playing. brace: `current` decides how to face the disaster. reveal: showing `doomNow`. */
   phase: 'turn' | 'brace' | 'reveal' | 'over';
   rng: number; round: number; current: number;
   players: Player[];
@@ -78,9 +92,11 @@ export interface GameState {
   faceDown: string[]; faceUp: string[]; actionPile: string[];
   doomDecks: DoomCard[][];
   /** The warned disaster, and how many rounds are left before it strikes. */
-  pending: (Extract<DoomCard, { kind: 'warning' }> & { rounds: number }) | null;
+  pending: (Extract<DoomCard, { kind: 'warning' }> & { rounds: number; act: number }) | null;
   doomNow: DoomCard | null;
   outcomes: Outcome[];
+  /** People whose time ran out this round. */
+  died: { player: number; name: string; kind: string }[];
   log: { round: number; player: number; text: string }[];
 }
 
@@ -94,5 +110,8 @@ export type Action =
   | { type: 'selectCache'; cache: number }
   | { type: 'closePeek' }
   | { type: 'endTurn' }
-  | { type: 'brace'; cache: number }
+  /** `choices` line up with what the disaster asks for. */
+  | { type: 'brace'; cache: number; choices: Choice[] }
+  | { type: 'useBed'; person: number }
+  | { type: 'treat'; person: number }
   | { type: 'continue' };

@@ -8,9 +8,9 @@
     "shop": { "name": "Abandoned shop", "text": "Everyone has one more pick next turn." }
   },
   "acts": [
-    { "name": "Early signs", "rounds": 8, "events": ["quiet", "quiet", "quiet", "drop", "drop", "daylight", "shop"], "warnings": ["minor", "minor"], "falseAlarms": ["minor"], "sudden": [] },
-    { "name": "Things get worse", "rounds": 6, "events": ["quiet", "quiet", "shop", "looting", "roadblock"], "warnings": ["minor", "major", "major"], "falseAlarms": ["major"], "sudden": ["minor"] },
-    { "name": "The end", "rounds": 4, "events": ["quiet", "looting", "shop"], "warnings": ["major", "major", "catastrophic"], "falseAlarms": [], "sudden": ["major"], "kitsBreak": true },
-    { "name": "No way back", "rounds": 99, "events": [], "warnings": ["catastrophic", "catastrophic"], "falseAlarms": [], "sudden": ["major", "major", "catastrophic"], "kitsBreak": true }
+    {"name": "Early signs", "rounds": 8, "events": ["quiet", "quiet", "quiet", "drop", "drop", "daylight", "shop"], "warnings": ["minor", "minor"], "falseAlarms": ["major"], "sudden": []},
+    {"name": "Things get worse", "rounds": 7, "events": ["shop"], "warnings": ["major", "catastrophic"], "falseAlarms": ["catastrophic"], "sudden": ["major", "major", "major", "catastrophic"], "kitsBreak": true},
+    {"name": "The end", "rounds": 6, "events": ["looting", "shop"], "warnings": ["major", "catastrophic"], "falseAlarms": ["catastrophic"], "sudden": ["major", "major", "catastrophic"], "kitsBreak": true},
+    {"name": "No way back", "rounds": 99, "events": [], "warnings": ["catastrophic"], "falseAlarms": [], "sudden": ["major", "catastrophic", "catastrophic"], "kitsBreak": true, "fullKitsBreak": true}
   ]
 }

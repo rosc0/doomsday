@@ -1,8 +1,10 @@
 {
   "stash": { "name": "Stash", "copies": 1, "text": "+1 action. Cache up to 2 supplies from your hand.", "actions": 1, "stash": 2 },
   "haul": { "name": "Big haul", "copies": 0.75, "text": "Cache up to 3 supplies from your hand.", "stash": 3 },
-  "combine": { "name": "Combine", "copies": 1, "text": "Turn every full set in this cache into a kit that lasts.", "effect": "build" },
-  "fieldkit": { "name": "Field kit", "copies": 0.5, "text": "Turn a full set in your hand straight into a kit in this cache.", "effect": "fieldkit", "singleUse": true },
+  "combine": { "name": "Combine", "copies": 1, "text": "Turn every full set in this cache into a small kit.", "effect": "build" },
+  "blueprint": { "name": "Blueprint", "copies": 0.5, "text": "Join 3 small kits in this cache into the full kit for a disaster. It takes less space and lasts longer.", "effect": "assemble" },
+  "bed": { "name": "Medical bed", "copies": 1, "text": "+1 action. Set up a bed for one patient. Someone in a bed lasts longer and can be treated.", "actions": 1, "effect": "bed", "singleUse": true },
+  "fieldkit": { "name": "Field kit", "copies": 0.5, "text": "Turn a full set in your hand straight into a small kit in this cache.", "effect": "fieldkit", "singleUse": true },
   "hideout": { "name": "New cache", "copies": 0.75, "text": "+1 action. Open another cache, up to 4.", "actions": 1, "effect": "hideout", "singleUse": true },
   "shelving": { "name": "Shelving", "copies": 1.25, "text": "+1 action. This cache holds 2 more.", "actions": 1, "effect": "expand", "singleUse": true },
   "repack": { "name": "Repack", "copies": 0.5, "text": "+1 action. Take a loose supply out of a cache, into your hand.", "actions": 1, "effect": "repack" },
@@ -11,7 +13,7 @@
   "run": { "name": "Supply run", "copies": 0.75, "text": "+1 action. Put the next 2 face-down supplies into your hand.", "actions": 1, "effect": "run", "singleUse": true },
   "coffee": { "name": "Coffee", "copies": 0.5, "text": "+1 card, +2 actions.", "cards": 1, "actions": 2 },
   "planning": { "name": "Planning", "copies": 0.5, "text": "+2 cards, +1 action.", "cards": 2, "actions": 1 },
-  "lookout": { "name": "Lookout", "copies": 0.5, "text": "+1 card, +1 action. See the next 3 doom cards.", "cards": 1, "actions": 1, "effect": "peek" },
-  "barricade": { "name": "Barricade", "copies": 0.25, "text": "Saves a life the next time you would lose one.", "effect": "shield", "singleUse": true },
+  "lookout": { "name": "Lookout", "copies": 1, "text": "+1 card, +1 action. Learn how bad the coming disaster really is, and see the next 3 doom cards.", "cards": 1, "actions": 1, "effect": "peek" },
+  "barricade": { "name": "Barricade", "copies": 0.25, "text": "Keep it ready to block one hit in a disaster.", "effect": "shield", "singleUse": true },
   "sabotage": { "name": "Sabotage", "copies": 0.5, "text": "+1 card. Destroy a random loose supply in a rival's caches.", "cards": 1, "effect": "sabotage" }
 }
