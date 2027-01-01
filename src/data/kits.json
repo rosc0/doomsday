@@ -1,13 +1,13 @@
 {
   "subKits": {
-    "water": { "name": "Water purification", "needs": ["filter", "tablets"] },
+    "water": { "name": "Clean water", "needs": ["filter", "tablets"] },
     "evacuation": { "name": "Evacuation", "needs": ["raft", "rope", "drybag"] },
-    "comms": { "name": "Communications", "needs": ["radio", "batteries"] },
+    "comms": { "name": "Comms", "needs": ["radio", "batteries"] },
     "power": { "name": "Backup power", "needs": ["solar", "batteries"] },
     "lighting": { "name": "Lighting", "needs": ["torch", "batteries"] },
     "protective": { "name": "Protective gear", "needs": ["masks", "gloves"] },
-    "sanitation": { "name": "Sanitation", "needs": ["disinfectant", "soap"] },
-    "medical": { "name": "Medical", "needs": ["firstaid", "thermometer"] }
+    "sanitation": { "name": "Sanitation", "needs": ["bleach", "soap"] },
+    "medical": { "name": "Medical", "needs": ["firstaid", "medicine"] }
   },
   "disasters": {
     "flood": {

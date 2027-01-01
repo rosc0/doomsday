@@ -1,6 +1,6 @@
 # Doomsday
 
-Build. Cache. Survive. A deckbuilder about preparing for disasters before you know which one is coming.
+Build. Cache. Survive. A deckbuilder about keeping your family alive when you don’t know which disaster is coming.
 
 Play: https://rosc0.github.io/doomsday/
 
@@ -13,5 +13,5 @@ npm test
 npm run simulate   # bots play 400 games and report balance
 ```
 
-- [docs/DESIGN.md](docs/DESIGN.md): the game design document
-- [docs/DECISIONS.md](docs/DECISIONS.md): what the prototype chose where the design was open
+- [docs/DESIGN.md](docs/DESIGN.md): the original game design document
+- [docs/DECISIONS.md](docs/DECISIONS.md): how the game works now, and what changed

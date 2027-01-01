@@ -1,0 +1,13 @@
+{
+  "scavenge": { "name": "Forage", "copies": 0.5, "text": "+1 action, and one more pick from the piles.", "actions": 1, "picks": 1 },
+  "coffee": { "name": "Coffee", "copies": 0.5, "text": "+1 card, +2 actions.", "cards": 1, "actions": 2 },
+  "planning": { "name": "Planning", "copies": 0.5, "text": "+2 cards, +1 action.", "cards": 2, "actions": 1 },
+  "workshop": { "name": "Toolbox", "copies": 0.75, "text": "Build every kit you can in this cache. Built kits are never used up.", "effect": "build" },
+  "repack": { "name": "Repack", "copies": 0.5, "text": "+2 actions. Take a loose supply out of a cache, into your hand.", "actions": 2, "effect": "repack" },
+  "hideout": { "name": "Hideout", "copies": 0.75, "text": "+1 action. Open a new cache. Single use.", "actions": 1, "effect": "hideout", "singleUse": true },
+  "shelving": { "name": "Shelving", "copies": 0.5, "text": "+1 action. This cache holds 2 more. Single use.", "actions": 1, "effect": "expand", "singleUse": true },
+  "lookout": { "name": "Lookout", "copies": 0.5, "text": "+1 card, +1 action. See the next 3 doom cards.", "cards": 1, "actions": 1, "effect": "peek" },
+  "checkup": { "name": "Check-up", "copies": 0.75, "text": "Heal someone who is hurt.", "effect": "heal" },
+  "barricade": { "name": "Barricade", "copies": 0.5, "text": "Block the next harm to your family.", "effect": "shield" },
+  "sabotage": { "name": "Sabotage", "copies": 0.5, "text": "+1 card. Destroy a random loose supply in a rival's caches.", "cards": 1, "effect": "sabotage" }
+}

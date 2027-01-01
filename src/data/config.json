@@ -2,34 +2,18 @@
   "rounds": 15,
   "roundsPerAct": 5,
   "handSize": 5,
+  "actionsPerTurn": 2,
+  "picksPerTurn": 1,
+  "lookAt": 3,
   "startingDeck": {
-    "cash": 7,
-    "coffee": 2,
-    "scavenger": 1
+    "batteries": 1, "rope": 1, "soap": 1, "gloves": 1, "tablets": 1,
+    "scavenge": 2, "coffee": 2, "workshop": 1
   },
+  "family": ["Nan", "Jo", "Sam", "Pip"],
+  "healthEach": 2,
+  "harmPerMissing": 1,
   "cacheCapacity": 6,
-  "cacheCosts": [
-    6,
-    9,
-    12
-  ],
   "completeKitSlots": 2,
-  "completeKitCost": 2,
-  "transferTokens": 1,
-  "subKitsUsedUp": true,
-  "cardsLostPerMissing": 1,
-  "minimumDeck": 5,
-  "stockPerPlayer": 1,
-  "points": {
-    "subKit": 2,
-    "completeKit": 6,
-    "extraCache": 2,
-    "looseSupplies": 0.5,
-    "allKits": 5,
-    "survived": {
-      "minor": 1,
-      "major": 2,
-      "catastrophic": 4
-    }
-  }
+  "copiesPerPlayer": 1,
+  "points": { "health": 2, "subKit": 1, "completeKit": 5 }
 }

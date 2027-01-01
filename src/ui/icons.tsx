@@ -11,14 +11,26 @@ const paths: Record<string, string> = {
   torch: 'M3 9h10l5-4h3v14h-3l-5-4H3zm4 2v2h3v-2z',
   masks: 'M5 7c4 0 5-2 7-2s3 2 7 2v2h3v6h-3c-1 3-4 5-7 5s-6-2-7-5H2V9h3zm-1 4v2h1v-2zm15 0v2h1v-2zM8 10v1.500h8V10zm0 3.500V15h8v-1.500z',
   gloves: 'M7 22v-6L3 11l2-2 3 2V4h2v6h1V2h2v8h1V3h2v7h1V5h2v10l-2 3v4z',
-  disinfectant: 'M8 3h8l3 3h-5v3l2 3v10H6V12l2-3zm2 11v5h3v-5z',
+  bleach: 'M8 3h8l3 3h-5v3l2 3v10H6V12l2-3zm2 11v5h3v-5z',
   soap: 'M4 11h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2zm3 3v3h10v-3zM8 4a2.500 2.500 0 1 1 0 5 2.500 2.500 0 0 1 0-5zm7-2a3 3 0 1 1 0 6 3 3 0 0 1 0-6z',
   firstaid: 'M9 3h6v3h6v15H3V6h6zm1.500 7v2.500H8v3h2.500V18h3v-2.500H16v-3h-2.500V10z',
-  thermometer: 'M10 2h4v11a5 5 0 1 1-4 0zm1.500 3v9.500a2.500 2.500 0 1 0 1 0V5z',
+  medicine: 'M7 2h10v4H7zM6 7h12v13a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2zm5 3v2.500H8.500v3H11V18h2v-2.500h2.500v-3H13V10z',
   tape: 'M12 2a10 10 0 1 0 10 10v8h-4a10 10 0 0 0 4-8A10 10 0 0 0 12 2zm0 6a4 4 0 1 1 0 8 4 4 0 0 1 0-8z',
   flood: 'M12 2l8 6v4H4V8zM2 14c2 0 2 1.500 5 1.500S10 14 12 14s2 1.500 5 1.500S20 14 22 14v2.500c-2 0-2 1.500-5 1.500s-3-1.500-5-1.500S10 18 7 18s-3-1.500-5-1.500zm0 5c2 0 2 1.500 5 1.500S10 19 12 19s2 1.500 5 1.500S20 19 22 19v2.500H2z',
   blackout: 'M13 1L4 14h6l-2 9 11-14h-7z',
   pandemic: 'M11 2h2v3.100a7 7 0 0 1 3.200 1.300l2.200-2.200 1.400 1.400-2.200 2.200A7 7 0 0 1 18.900 11H22v2h-3.100a7 7 0 0 1-1.300 3.200l2.200 2.200-1.400 1.400-2.200-2.200a7 7 0 0 1-3.200 1.300V22h-2v-3.100a7 7 0 0 1-3.200-1.300l-2.200 2.200-1.400-1.400 2.200-2.200A7 7 0 0 1 5.100 13H2v-2h3.100a7 7 0 0 1 1.300-3.200L4.200 5.600l1.400-1.400 2.200 2.200A7 7 0 0 1 11 5.100zM9.500 8a1.500 1.500 0 1 0 0 3 1.500 1.500 0 0 0 0-3zm4.500 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
+  scavenge: 'M10 2a8 8 0 0 1 6.300 12.900l5.400 5.400-1.400 1.400-5.400-5.400A8 8 0 1 1 10 2zm0 3a5 5 0 1 0 0 10 5 5 0 0 0 0-10z',
+  coffee: 'M3 8h14v2h2a3.500 3.500 0 0 1 0 7h-2.300A5 5 0 0 1 12 20H8a5 5 0 0 1-5-5zm14 4v3h2a1.500 1.500 0 0 0 0-3zM7 2h2v4H7zm4 0h2v4h-2z',
+  planning: 'M9 2h6v2h4v18H5V4h4zM8 9v2h8V9zm0 4v2h8v-2zm0 4v2h5v-2z',
+  workshop: 'M3 4h11l4 3v3h-4l-1-1h-2v13H7V9H3z',
+  repack: 'M7 3l5 5H9v8H5V8H2zm10 18l-5-5h3V8h4v8h3z',
+  hideout: 'M12 2l10 9h-3v11h-5v-7h-4v7H5V11H2z',
+  shelving: 'M3 2h3v2h12V2h3v20h-3v-2H6v2H3zm3 5v4h12V7zm0 7v3h12v-3z',
+  lookout: 'M12 5c5 0 8.500 3.500 10 7-1.500 3.500-5 7-10 7S3.500 15.500 2 12c1.500-3.500 5-7 10-7zm0 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm0 2a2 2 0 1 1 0 4 2 2 0 0 1 0-4z',
+  checkup: 'M12 21C5 16 2 12.500 2 8.500A5 5 0 0 1 12 6a5 5 0 0 1 10 2.500C22 12.500 19 16 12 21zM11 8v3H8v2h3v3h2v-3h3v-2h-3V8z',
+  barricade: 'M12 2l9 3v6c0 6-4 9.500-9 11-5-1.500-9-5-9-11V5z',
+  sabotage: 'M14 5l2-2 3 1 2-2 1 1-2 3-3-.500-1.200 1.200 1.700 1.800-1.500 1.500A7 7 0 1 1 12.500 7.500L14 6z',
+  heart: 'M12 21C5 16 2 12.500 2 8.500A5 5 0 0 1 12 6a5 5 0 0 1 10 2.500C22 12.500 19 16 12 21z',
   event: 'M10.500 4h3v10h-3zm0 12h3v3.500h-3z',
 };
 export const Icon = ({ id }: { id: string }) => (
@@ -26,3 +38,15 @@ export const Icon = ({ id }: { id: string }) => (
 );
 /** Yellow diamond road sign. */
 export const Sign = ({ id }: { id: string }) => <span className="sign"><span><Icon id={id} /></span></span>;
+
+const body = 'M12 1.500a3.500 3.500 0 1 1 0 7 3.500 3.500 0 0 1 0-7zM8 10h8a3 3 0 0 1 3 3v8h-3v-7h-1v18h-2.500v-10h-1v10H9V14H8v7H5v-8a3 3 0 0 1 3-3z';
+/** One of the family. The third and fourth are shorter, the first has a stick. */
+export function Figure({ index }: { index: number }) {
+  const scale = [0.94, 1, 0.84, 0.66][index] ?? 1;
+  return (
+    <svg className="figure" viewBox="0 0 28 33" aria-hidden="true">
+      <g transform={`translate(${14 - 12 * scale} ${33 - 32 * scale}) scale(${scale})`}><path d={body} /></g>
+      {index === 0 && <path d="M25 19h-3.500v2H23v12h2z" />}
+    </svg>
+  );
+}

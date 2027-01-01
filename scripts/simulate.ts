@@ -4,18 +4,18 @@
  */
 import { botAction } from '../src/rules/bots.ts';
 import { config } from '../src/rules/data.ts';
-import { createGame, deckSize, ranking, reduce, score } from '../src/rules/game.ts';
+import { alive, createGame, deckSize, ranking, reduce, score } from '../src/rules/game.ts';
 
 const games = Number(process.argv[2] ?? 400);
-const base = ['specialist', 'generalist', 'engineer'];
-const stats = Object.fromEntries(base.map((b) => [b, { wins: 0, points: 0, kits: 0, caches: 0, deck: 0, out: 0 }]));
+const base = ['specialist', 'generalist', 'engineer', 'generalist'];
+const stats = Object.fromEntries([...new Set(base)].map((b) => [b, { seats: 0, wins: 0, points: 0, alive: 0, kits: 0, subs: 0, caches: 0, deck: 0, out: 0 }]));
 const met = { minor: [0, 0], major: [0, 0], catastrophic: [0, 0] };
 let stuck = 0;
 for (let g = 0; g < games; g++) {
-  const seats = base.map((_, i) => base[(i + g) % 3]).map((bot) => ({ name: bot, bot }));
+  const seats = base.map((_, i) => base[(i + g) % base.length]).map((bot) => ({ name: bot, bot }));
   let s = createGame(seats, g * 7919 + 1);
   for (let i = 0; s.phase !== 'over'; i++) {
-    if (i > 5000) throw new Error(`game ${g} never ended`);
+    if (i > 9000) throw new Error(`game ${g} never ended`);
     const next = reduce(s, botAction(s));
     if (next === s) { stuck++; s = reduce(s, { type: 'endTurn' }); continue; }
     if (next.phase === 'reveal' && s.phase === 'brace' && next.doomNow?.kind === 'disaster') {
@@ -26,14 +26,18 @@ for (let g = 0; g < games; g++) {
   const order = ranking(s);
   s.players.forEach((p, i) => {
     const t = stats[p.bot!];
+    t.seats++;
     if (order[0] === i) t.wins++;
-    t.points += score(p); t.kits += p.caches.reduce((n, c) => n + c.kits.length, 0);
-    t.caches += p.caches.length; t.deck += deckSize(p); t.out += Number(p.out);
+    t.points += score(p); t.alive += alive(p); t.caches += p.caches.length; t.deck += deckSize(p); t.out += Number(p.out);
+    t.kits += p.caches.reduce((n, c) => n + c.kits.length, 0); t.subs += p.caches.reduce((n, c) => n + c.subKits.length, 0);
   });
 }
 console.log(`${games} games of ${config.rounds} rounds, ${stuck} illegal bot moves`);
-console.table(Object.fromEntries(Object.entries(stats).map(([k, t]) => [k, {
-  'win %': Math.round(t.wins / games * 100), points: +(t.points / games).toFixed(1), kits: +(t.kits / games).toFixed(2),
-  caches: +(t.caches / games).toFixed(2), 'final deck': +(t.deck / games).toFixed(1), 'out %': Math.round(t.out / games * 100),
-}])));
+console.table(Object.fromEntries(Object.entries(stats).map(([k, t]) => {
+  const avg = (n: number) => +(n / t.seats).toFixed(2);
+  return [k, {
+    'win % per seat': Math.round(t.wins / t.seats * 100), points: avg(t.points), 'family alive': avg(t.alive), kits: avg(t.kits),
+    'sub-kits': avg(t.subs), caches: avg(t.caches), 'final deck': avg(t.deck), 'out %': Math.round(t.out / t.seats * 100),
+  }];
+})));
 for (const [k, [ok, all]] of Object.entries(met)) console.log(`${k}: fully prepared ${Math.round(ok / all * 100)}% of ${all}`);

@@ -1,28 +1,34 @@
 # Decisions made for the prototype
 
-The design doc ([DESIGN.md](DESIGN.md)) left these open. Each is a starting point for playtesting, and most are a number in `src/data`.
+[DESIGN.md](DESIGN.md) is the original design. Where this page differs, this page is what the game does. Most numbers are in `src/data/config.json`.
 
-| Question | Prototype answer | Where |
-| --- | --- | --- |
-| Starting deck | 7 Cash, 2 Coffee, 1 Scavenger | `config.json` |
-| Game length | 15 rounds: 3 acts of 5, each with its own Doom Deck | `config.json`, `doom.json` |
-| Warnings | The named disaster strikes at the end of the next round. Some are false alarms, and later acts also have disasters with no warning | `doom.json` |
-| Buying | Spend as much as you have; no limit on purchases. Unspent money is lost | `game.ts` |
-| Supply stock | Shared and limited: one of each supply per player, three of batteries. Crafted supplies go back to the stock | `config.json`, `supplies.json` |
-| Cache size | 6 slots. A supply or sub-kit takes 1, a complete kit takes 2 | `config.json` |
-| Cache prices | $6, $9, $12 (the doc suggested $8, $12, $16) | `config.json` |
-| Crafting cost | Sub-kits free, complete kits $2. No action card needed | `config.json` |
-| After a disaster | Sub-kits that protected you are used up. Complete kits stay | `config.json` |
-| Several caches in one disaster | Costs an emergency transfer. You start with one | `config.json` |
-| Penalty | 1 card per missing sub-kit (the doc suggested 2) | `config.json` |
-| Minor disasters | Cards come off your next hand, not the top of your deck | `game.ts` |
-| Major and catastrophic | Cards are destroyed from the top of your deck | `game.ts` |
-| Knocked out | Fewer than 5 cards left in total | `config.json` |
-| Winner | Most survival points. Anyone knocked out ranks last | `config.json` |
+## Changed from the original, at Ross's request (1 January 2027)
 
-Two changes from the doc worth knowing about:
+- **Your family is your health.** Disasters hurt people, not your deck.
+- **No money.** Your deck is supplies and action cards. There is no shop.
+- **You work from your hand of five.** You can only cache a supply, or change a cache, with a card you are holding.
+- **Supplies come from two shared piles,** one face up and one face down, with a choice from the top three.
 
-- **Minor damage hits your next hand.** Moving the top cards of a shuffled deck to the discard pile costs nothing on average, because the cards under them are just as good.
-- **One Communications sub-kit.** The doc has separate ones for flood and blackout. Sharing one gives a supply that works for two disasters.
+## How that works for now
 
-Left out for now: Wildfire, Food shortage, Barter, Hoard, Double agent, cache damage and online play.
+These fill the gaps, and are starting points for playtesting.
+
+| Question | Prototype answer |
+| --- | --- |
+| Family | Four people. The first hit hurts someone, a second loses them. Who gets hit is random |
+| Harm | One per sub-kit missing from the cache you shelter with |
+| A turn | Draw 5, then 2 actions and 1 pick from the piles. Caching a supply or playing a card costs an action |
+| Face-up pile | Take the top card into your hand now |
+| Face-down pile | Look at 3 and keep 1, which goes to your discard pile. The other 2 go face up, where the next player can take them |
+| Action cards | Mixed into the same piles as supplies |
+| Loose supplies | A full set protects you once and is then used up |
+| Building | Needs a Toolbox. Builds everything possible in one cache. Built sub-kits and complete kits last all game |
+| Cache size | 6 slots. Supplies and sub-kits take 1, complete kits take 2. Shelving adds 2, Hideout adds a cache |
+| Several caches | You shelter with one, so spreading out has a cost |
+| Winner | After 15 rounds: 2 points per health, 1 per sub-kit, 5 per complete kit. A family with nobody left ranks last |
+| Warnings | The disaster strikes at the end of the next round. Some are false alarms, and later acts have disasters with no warning |
+| Comms | One sub-kit serves both flood and blackout |
+
+Cache size is the strongest balance lever found so far: at 8 slots, simulated families were almost never lost. Extra actions or picks changed little.
+
+Left out for now: Wildfire, Food shortage, trading and online play.

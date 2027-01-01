@@ -1,40 +1,38 @@
 import { disasters, subKits, supplies } from '../rules/data.ts';
-import { cachePrice, slotsUsed } from '../rules/game.ts';
-import type { Action, Cache, GameState, Player } from '../rules/types.ts';
+import { slotsUsed } from '../rules/game.ts';
+import type { Action, Cache, Player } from '../rules/types.ts';
 import { Icon } from './icons.tsx';
 
-export function Shelf({ cache, scrap }: { cache: Cache; scrap?: (i: number) => void }) {
+/** With `pick`, loose supplies become buttons. */
+export function Shelf({ cache, pick }: { cache: Cache; pick?: (i: number) => void }) {
   const empty = cache.capacity - slotsUsed(cache);
   return (
     <ul className="shelf">
       {cache.kits.map((id) => <li key={id} className={`kit ${id}`}><Icon id={id} /><span>{disasters[id].kit}</span></li>)}
-      {cache.subKits.map((id, i) => (
-        <li key={`${id}${i}`} className="sub"><Icon id={subKits[id].needs[0]} /><span>{subKits[id].name}</span></li>
-      ))}
+      {cache.subKits.map((id) => <li key={id} className="sub"><Icon id={subKits[id].needs[0]} /><span>{subKits[id].name}</span></li>)}
       {cache.supplies.map((id, i) => (
-        <li key={`${id}-${i}`} className="item">
-          <Icon id={id} /><span>{supplies[id].name}</span>
-          {scrap && <button onClick={() => scrap(i)} aria-label={`Throw out ${supplies[id].name}`}>×</button>}
+        <li key={`${id}-${i}`}>
+          {pick ? <button onClick={() => pick(i)}><Icon id={id} /><span>{supplies[id].name}</span></button>
+            : <><Icon id={id} /><span>{supplies[id].name}</span></>}
         </li>
       ))}
-      {Array.from({ length: empty }, (_, i) => <li key={i} className="empty">Empty</li>)}
+      {Array.from({ length: empty }, (_, i) => <li key={`e${i}`} className="empty">Empty</li>)}
     </ul>
   );
 }
 
-export function CachePanel({ me, send }: { game: GameState; me: Player; send: (a: Action) => void }) {
-  const price = cachePrice(me);
+export function CachePanel({ me, send, showKits }: { me: Player; send: (a: Action) => void; showKits: () => void }) {
   return (
     <section className="cache">
       <div className="tabs" role="group" aria-label="Your caches">
         {me.caches.map((c, i) => (
-          <button key={i} aria-pressed={i === me.active} onClick={() => send({ type: 'selectCache', cache: i })}>
-            Cache {i + 1} <small>{slotsUsed(c)}/{c.capacity}</small>
+          <button key={i} aria-pressed={i === me.active} aria-label={`Cache ${i + 1}, ${slotsUsed(c)} of ${c.capacity} full`} onClick={() => send({ type: 'selectCache', cache: i })}>
+            {me.caches.length > 2 && i !== me.active ? '' : 'Cache '}{me.caches.length > 1 ? `${i + 1} ` : ''}<small>{slotsUsed(c)}/{c.capacity}</small>
           </button>
         ))}
-        {price !== null && <button className="buy" disabled={me.money < price} onClick={() => send({ type: 'buyCache' })}>Buy cache ${price}</button>}
+        <button className="guide" onClick={showKits}>Kit list</button>
       </div>
-      <Shelf cache={me.caches[me.active]} scrap={(supply) => send({ type: 'scrap', supply })} />
+      <Shelf cache={me.caches[me.active]} />
     </section>
   );
 }
