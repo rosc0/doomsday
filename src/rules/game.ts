@@ -23,8 +23,7 @@ export const slotsUsed = (c: Cache) => c.supplies.length + c.subKits.length + c.
 export const hasRoom = (c: Cache) => slotsUsed(c) < c.capacity;
 export const deckSize = (p: Player) => p.deck.length + p.hand.length + p.played.length + p.discard.length;
 export const actOf = (round: number) => Math.min(acts.length - 1, Math.floor((round - 1) / config.roundsPerAct));
-export const health = (p: Player) => p.family.reduce((n, f) => n + f.health, 0);
-export const alive = (p: Player) => p.family.filter((f) => f.health > 0).length;
+export const alive = (p: Player) => p.family.filter((f) => f.alive).length;
 
 /** Whether a sub-kit has been built here, alone or inside a complete kit. */
 export const built = (c: Cache, subKit: string) =>
@@ -45,11 +44,11 @@ function takeFor(left: string[], id: string, useWild: boolean): string[] | null 
 }
 
 /**
- * How well a cache meets a list of sub-kits. Built ones count, and so do loose supplies
- * that make up a full set. `uses` is the loose supplies that would be spent.
+ * How well a cache and a hand together meet a list of sub-kits. Built ones count, and so do
+ * loose supplies that make up a full set. `uses` is the loose supplies that would be spent.
  */
-export function protection(c: Cache, needs: string[]) {
-  const left = [...c.supplies];
+export function protection(c: Cache, needs: string[], hand: string[] = []) {
+  const left = [...hand.filter(isSupply), ...c.supplies];
   const uses: string[] = [];
   const covered = new Set(needs.filter((n) => built(c, n)));
   for (const wild of [false, true]) {
@@ -64,7 +63,7 @@ export function protection(c: Cache, needs: string[]) {
 /** What the pending warning asks for, or nothing. */
 export const pendingNeeds = (s: GameState) => (s.pending ? disasters[s.pending.disaster].severity[s.pending.severity] : []);
 
-/** The cache after a Toolbox: sub-kits first, those a warning asks for before others, then complete kits. */
+/** The cache after a Combine: sub-kits first, those a warning asks for before others, then complete kits. */
 export function buildAll(s: GameState, cache: Cache): { cache: Cache; made: string[] } {
   const c = structuredClone(cache);
   const made: string[] = [];
@@ -85,16 +84,32 @@ export function buildAll(s: GameState, cache: Cache): { cache: Cache; made: stri
   return { cache: c, made };
 }
 
+/** Sets in hand that a Field kit could build, each with the supplies it would use. Duct tape only fills in when needed. */
+export function fieldKit(s: GameState, p: Player): { id: string; uses: string[] } | null {
+  const cache = p.caches[p.active];
+  if (!hasRoom(cache)) return null;
+  for (const wild of [false, true]) {
+    for (const id of new Set([...pendingNeeds(s), ...Object.keys(subKits)])) {
+      const uses = built(cache, id) ? null : takeFor(p.hand.filter(isSupply), id, wild);
+      if (uses) return { id, uses };
+    }
+  }
+  return null;
+}
+
 /** Why a card in hand can't be used now, or null if it can. */
 export function blocked(s: GameState, p: Player, index: number): string | null {
   const id = p.hand[index];
   if (!id) return 'No card';
+  const room = hasRoom(p.caches[p.active]);
+  if (isSupply(id)) return p.stash < 1 ? 'Play a Stash or Big haul to cache it, or hold it for a disaster.' : room ? null : 'This cache is full.';
   if (p.actions < 1) return 'No actions left this turn.';
-  if (isSupply(id)) return hasRoom(p.caches[p.active]) ? null : 'This cache is full.';
+  if (actions[id].stash) return !p.hand.some(isSupply) ? 'You have no supplies to cache.' : room ? null : 'This cache is full.';
   switch (actions[id].effect) {
-    case 'build': return buildAll(s, p.caches[p.active]).made.length ? null : 'Nothing to build in this cache yet.';
+    case 'build': return buildAll(s, p.caches[p.active]).made.length ? null : 'This cache has no full set to combine.';
     case 'repack': return p.caches.some((c) => c.supplies.length) ? null : 'You have no loose supplies to move.';
-    case 'heal': return p.family.some((f) => f.health > 0 && f.health < config.healthEach) ? null : 'Nobody is hurt.';
+    case 'fieldkit': return !room ? 'This cache is full.' : fieldKit(s, p) ? null : 'You have no full set in your hand.';
+    case 'hideout': return p.caches.length < config.maxCaches ? null : `You already have ${config.maxCaches} caches.`;
     case 'sabotage': return s.players.some((r) => r !== p && !r.out && r.caches.some((c) => c.supplies.length)) ? null : 'No rival has loose supplies.';
     default: return null;
   }
@@ -102,7 +117,7 @@ export function blocked(s: GameState, p: Player, index: number): string | null {
 
 export function score(p: Player): number {
   const { points } = config;
-  return health(p) * points.health + p.caches.reduce((n, c) =>
+  return alive(p) * points.life + p.caches.reduce((n, c) =>
     n + c.subKits.length * points.subKit + c.kits.length * points.completeKit, 0);
 }
 
@@ -117,7 +132,7 @@ const newCache = (): Cache => ({ capacity: config.cacheCapacity, supplies: [], s
 
 export function createGame(seats: { name: string; bot: string | null }[], seed: number): GameState {
   const s: GameState = {
-    phase: 'turn', rng: seed, round: 1, current: 0, players: [], faceDown: [], faceUp: [], doomDecks: [],
+    phase: 'turn', rng: seed, round: 1, current: 0, players: [], faceDown: [], faceUp: [], actionPile: [], doomDecks: [],
     pending: null, doomNow: null, outcomes: [], log: [],
   };
   const kinds = Object.keys(disasters);
@@ -133,15 +148,17 @@ export function createGame(seats: { name: string; bot: string | null }[], seed: 
     ];
     return shuffle(s, deck);
   });
-  s.faceDown = shuffle(s, [...Object.entries(supplies), ...Object.entries(actions)].flatMap(([id, def]) =>
+  const pile = (defs: Record<string, { copies?: number }>) => shuffle(s, Object.entries(defs).flatMap(([id, def]) =>
     Array<string>(Math.round((def.copies ?? 1) * config.copiesPerPlayer * seats.length)).fill(id)));
+  s.faceDown = pile(supplies);
+  s.actionPile = pile(actions);
   turnUp(s);
   s.players = seats.map(({ name, bot }) => ({
     name, bot, hand: [], played: [], discard: [],
-    family: config.family.map((who) => ({ name: who, health: config.healthEach })),
+    family: config.family.map((who) => ({ name: who, alive: true })),
     deck: shuffle(s, Object.entries(config.startingDeck).flatMap(([id, n]) => Array<string>(n).fill(id))),
-    caches: [newCache()], active: 0, actions: 0, picks: 0, look: null,
-    shield: 0, handLoss: 0, bonusActions: 0, peek: null, out: false,
+    caches: [newCache()], active: 0, actions: 0, picks: 0, stash: 0, look: null,
+    shield: 0, handLoss: 0, bonusActions: 0, bonusPicks: 0, peek: null, out: false,
   }));
   startTurn(s);
   return s;
@@ -175,16 +192,21 @@ function turnUp(s: GameState) {
   const card = takeFaceDown(s);
   if (card) s.faceUp.push(card);
 }
-/** Spent cards go under the face-up pile, to come round again. */
-const recycle = (s: GameState, ids: string[]) => s.faceUp.unshift(...ids);
+/** Spent cards go under their pile, to come round again. */
+function recycle(s: GameState, ids: string[]) {
+  for (const id of ids) (isSupply(id) ? s.faceUp : s.actionPile).unshift(id);
+}
 
 function startTurn(s: GameState) {
   const p = s.players[s.current];
   s.phase = 'turn';
+  // Last turn's hand was kept until now, since it counts when a disaster strikes.
+  p.discard.push(...p.hand);
+  p.hand = [];
   p.actions = config.actionsPerTurn + p.bonusActions;
-  p.picks = config.picksPerTurn;
+  p.picks = config.picksPerTurn + p.bonusPicks;
   draw(s, p, Math.max(0, config.handSize - p.handLoss));
-  p.handLoss = 0; p.bonusActions = 0;
+  p.handLoss = 0; p.bonusActions = 0; p.bonusPicks = 0;
 }
 
 function loseRandomSupply(s: GameState, i: number, how: string) {
@@ -195,12 +217,6 @@ function loseRandomSupply(s: GameState, i: number, how: string) {
   recycle(s, [lost.id]);
   say(s, i, `lost ${cardName(lost.id).toLowerCase()} to ${how}`);
 }
-function heal(p: Player): string | null {
-  const hurt = p.family.find((f) => f.health > 0 && f.health < config.healthEach);
-  if (hurt) hurt.health++;
-  return hurt?.name ?? null;
-}
-
 function playAction(s: GameState, a: Extract<Action, { type: 'play' }>): boolean {
   const p = s.players[s.current];
   const id = p.hand[a.card];
@@ -215,12 +231,20 @@ function playAction(s: GameState, a: Extract<Action, { type: 'play' }>): boolean
   say(s, s.current, `played ${card.name}`);
   p.actions += (card.actions ?? 0) - 1;
   p.picks += card.picks ?? 0;
+  p.stash += card.stash ?? 0;
   draw(s, p, card.cards ?? 0);
   switch (card.effect) {
     case 'build': {
       const result = buildAll(s, p.caches[p.active]);
       p.caches[p.active] = result.cache;
       say(s, s.current, `built ${result.made.join(' and ')}`);
+      break;
+    }
+    case 'fieldkit': {
+      const { id: kit, uses } = fieldKit(s, p)!;
+      for (const x of uses) p.hand.splice(p.hand.indexOf(x), 1);
+      p.caches[p.active].subKits.push(kit);
+      say(s, s.current, `built ${subKits[kit].name}`);
       break;
     }
     case 'repack': p.hand.push(...p.caches[a.from!.cache].supplies.splice(a.from!.supply, 1)); break;
@@ -231,7 +255,6 @@ function playAction(s: GameState, a: Extract<Action, { type: 'play' }>): boolean
       break;
     case 'expand': p.caches[p.active].capacity += 2; break;
     case 'peek': p.peek = upcoming(s, 3); break;
-    case 'heal': say(s, s.current, `healed ${heal(p)}`); break;
     case 'shield': p.shield++; break;
     case 'sabotage': loseRandomSupply(s, a.target!, `the ${p.name}' sabotage`); break;
   }
@@ -259,8 +282,8 @@ const nextAlive = (s: GameState, from: number) => s.players.findIndex((p, i) => 
 
 function endTurn(s: GameState) {
   const p = s.players[s.current];
-  p.discard.push(...p.hand, ...p.played);
-  p.hand = []; p.played = []; p.peek = null; p.actions = 0; p.picks = 0;
+  p.discard.push(...p.played);
+  p.played = []; p.peek = null; p.actions = 0; p.picks = 0; p.stash = 0;
   const next = nextAlive(s, s.current + 1);
   if (next >= 0) { s.current = next; startTurn(s); } else revealDoom(s);
 }
@@ -295,7 +318,7 @@ function applyEvent(s: GameState, event: string) {
     if (event === 'looting') loseRandomSupply(s, i, 'looters');
     if (event === 'roadblock') p.handLoss += 1;
     if (event === 'daylight') p.bonusActions += 1;
-    if (event === 'neighbours') { const who = heal(p); if (who) say(s, i, `healed ${who}`); }
+    if (event === 'shop') p.bonusPicks += 1;
   });
 }
 
@@ -304,26 +327,23 @@ function brace(s: GameState, index: number): boolean {
   const doom = s.doomNow;
   const cache = p.caches[index];
   if (doom?.kind !== 'disaster' || !cache) return false;
-  const { covered, missing, uses } = protection(cache, disasters[doom.disaster].severity[doom.severity]);
-  for (const id of uses) cache.supplies.splice(cache.supplies.indexOf(id), 1);
+  const { covered, missing, uses } = protection(cache, disasters[doom.disaster].severity[doom.severity], p.hand);
+  for (const id of uses) {
+    const from = p.hand.includes(id) ? p.hand : cache.supplies;
+    from.splice(from.indexOf(id), 1);
+  }
   recycle(s, uses);
-  const harm = missing.length * config.harmPerMissing;
-  const stopped = Math.min(harm, p.shield);
-  p.shield -= stopped;
-  const hurt: string[] = [];
-  const lost: string[] = [];
-  for (let i = 0; i < harm - stopped; i++) {
-    const living = p.family.filter((f) => f.health > 0);
-    if (!living.length) break;
+  const saved = missing.length > 0 && p.shield > 0;
+  let lost: string | null = null;
+  if (saved) p.shield--;
+  else if (missing.length) {
+    const living = p.family.filter((f) => f.alive);
     const who = living[pickIndex(s, living.length)];
-    who.health--;
-    if (who.health) hurt.push(who.name); else lost.push(who.name);
+    who.alive = false;
+    lost = who.name;
   }
   p.out = alive(p) === 0;
-  s.outcomes.push({
-    player: s.current, covered, missing, blocked: stopped, usedUp: uses, out: p.out, lost,
-    hurt: hurt.filter((n) => !lost.includes(n)),
-  });
+  s.outcomes.push({ player: s.current, covered, missing, saved, lost, usedUp: uses, out: p.out });
   const next = nextAlive(s, s.current + 1);
   if (next >= 0) s.current = next; else s.phase = 'reveal';
   return true;
@@ -355,7 +375,7 @@ function step(s: GameState, a: Action): boolean {
       const id = p.hand[a.card];
       if (!id || !isSupply(id) || blocked(s, p, a.card)) return false;
       p.hand.splice(a.card, 1);
-      p.actions--;
+      p.stash--;
       p.caches[p.active].supplies.push(id);
       say(s, s.current, `cached ${cardName(id).toLowerCase()}`);
       return true;
@@ -374,7 +394,7 @@ function step(s: GameState, a: Action): boolean {
       if (p.picks < 1) return false;
       const seen: string[] = [];
       while (seen.length < config.lookAt) {
-        const card = takeFaceDown(s);
+        const card = a.pile === 'actions' ? s.actionPile.pop() : takeFaceDown(s);
         if (!card) break;
         seen.push(card);
       }
@@ -385,10 +405,11 @@ function step(s: GameState, a: Action): boolean {
     }
     case 'keep': {
       if (!p.look?.[a.index]) return false;
-      p.discard.push(...p.look.splice(a.index, 1));
-      s.faceUp.push(...p.look);
+      const [kept] = p.look.splice(a.index, 1);
+      p.discard.push(kept);
+      if (isSupply(kept)) s.faceUp.push(...p.look); else recycle(s, p.look);
       p.look = null;
-      say(s, s.current, 'searched the face-down pile');
+      say(s, s.current, isSupply(kept) ? 'searched for supplies' : 'picked an action card');
       return true;
     }
     case 'selectCache':

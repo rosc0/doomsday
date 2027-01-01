@@ -5,6 +5,8 @@ export interface ActionDef {
   /** How many go in the piles, per player. */
   copies: number;
   cards?: number; actions?: number; picks?: number;
+  /** Supplies it lets you cache. */
+  stash?: number;
   effect?: string; singleUse?: boolean;
 }
 /** `wild` stands in for any missing supply. `copies` is per player. */
@@ -15,7 +17,7 @@ export interface DisasterDef { name: string; kit: string; needs: string[]; sever
 /** `supplies`, `subKits` and `kits` hold ids; a kit's id is its disaster's. */
 export interface Cache { capacity: number; supplies: string[]; subKits: string[]; kits: string[] }
 
-export interface Person { name: string; health: number }
+export interface Person { name: string; alive: boolean }
 
 export interface Player {
   name: string;
@@ -28,12 +30,14 @@ export interface Player {
   actions: number;
   /** Cards this player may still take from the piles this turn. */
   picks: number;
+  /** Supplies this player may still cache this turn. */
+  stash: number;
   /** Face-down cards being looked at. One must be kept before anything else. */
   look: string[] | null;
-  /** Harm that will be blocked. */
+  /** Lives that will be saved. */
   shield: number;
   /** Applied to the next turn, then reset. */
-  handLoss: number; bonusActions: number;
+  handLoss: number; bonusActions: number; bonusPicks: number;
   /** Doom cards this player is looking at. */
   peek: DoomCard[] | null;
   out: boolean;
@@ -47,10 +51,11 @@ export type DoomCard =
 
 export interface Outcome {
   player: number; covered: string[]; missing: string[];
-  blocked: number;
-  /** Names, one per harm taken. */
-  hurt: string[]; lost: string[];
-  /** Loose supplies spent on surviving. */
+  /** A barricade saved a life. */
+  saved: boolean;
+  /** Who died, if anyone. */
+  lost: string | null;
+  /** Loose supplies spent, from hand or cache. */
   usedUp: string[]; out: boolean;
 }
 
@@ -59,8 +64,8 @@ export interface GameState {
   phase: 'turn' | 'brace' | 'reveal' | 'over';
   rng: number; round: number; current: number;
   players: Player[];
-  /** Shared piles. The end of each is the top. */
-  faceDown: string[]; faceUp: string[];
+  /** Shared supply piles, and a pile of action cards. The end of each is the top. */
+  faceDown: string[]; faceUp: string[]; actionPile: string[];
   doomDecks: DoomCard[][];
   pending: Extract<DoomCard, { kind: 'warning' }> | null;
   doomNow: DoomCard | null;
@@ -73,7 +78,7 @@ export type Action =
   /** `target` is a rival for Sabotage; `from` is a loose supply for Repack. */
   | { type: 'play'; card: number; target?: number; from?: { cache: number; supply: number } }
   | { type: 'takeFaceUp' }
-  | { type: 'look' }
+  | { type: 'look'; pile: 'supplies' | 'actions' }
   | { type: 'keep'; index: number }
   | { type: 'selectCache'; cache: number }
   | { type: 'closePeek' }

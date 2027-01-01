@@ -6,7 +6,7 @@ import { Figure, Icon, Sign } from './icons.tsx';
 export function RoundTrack({ game }: { game: GameState }) {
   return (
     <div className="track">
-      <span>Round {game.round} of {config.rounds}: {acts[actOf(game.round)].name}</span>
+      <span>Round {game.round} of {config.rounds}</span>
       <div aria-hidden="true">
         {Array.from({ length: config.rounds }, (_, i) => (
           <i key={i} className={`act${actOf(i + 1)} ${i + 1 < game.round ? 'done' : i + 1 === game.round ? 'now' : ''}`} />
@@ -16,18 +16,15 @@ export function RoundTrack({ game }: { game: GameState }) {
   );
 }
 
-const state = (f: Person) => (f.health === config.healthEach ? 'well' : f.health > 0 ? 'hurt' : 'lost');
-const words = { well: 'Safe', hurt: 'Hurt', lost: 'Lost' };
-
 export function Family({ family, shield }: { family: Person[]; shield: number }) {
   return (
     <ul className="family" aria-label="Your family">
       {family.map((f, i) => (
-        <li key={f.name} className={state(f)}>
-          <Figure index={i} /><div><b>{f.name}</b><span>{words[state(f)]}</span></div>
+        <li key={f.name} className={f.alive ? '' : 'lost'}>
+          <Figure index={i} /><div><b>{f.name}</b><span>{f.alive ? 'Alive' : 'Lost'}</span></div>
         </li>
       ))}
-      {shield > 0 && <li className="shield"><Icon id="barricade" /><span>Blocks {shield}</span></li>}
+      {shield > 0 && <li className="shield"><Icon id="barricade" /><span>Saves {shield}</span></li>}
     </ul>
   );
 }
@@ -35,17 +32,17 @@ export function Family({ family, shield }: { family: Person[]; shield: number })
 export function Threat({ game, me }: { game: GameState; me: Player }) {
   const { pending } = game;
   if (!pending) {
-    return <section className="threat clear"><p><b>No warnings.</b> {game.round > config.roundsPerAct ? 'A disaster could still strike without one.' : 'Stock up while it lasts.'}</p></section>;
+    return <section className="threat clear"><p><b>{acts[actOf(game.round)].name}.</b> {acts[actOf(game.round)].sudden.length ? 'No warning, but stay ready.' : 'No warnings yet.'}</p></section>;
   }
   const d = disasters[pending.disaster];
   const needs = d.severity[pending.severity];
-  const { covered } = protection(me.caches[me.active], needs);
+  const { covered } = protection(me.caches[me.active], needs, me.hand);
   return (
     <section className="threat">
       <Sign id={pending.disaster} />
       <div>
         <h2>{pending.severity[0].toUpperCase() + pending.severity.slice(1)} {d.name.toLowerCase()} warning</h2>
-        <p>Strikes when this round ends.</p>
+        <p>Strikes when this round ends. Your hand counts too.</p>
         <ul className="needs">
           {needs.map((n) => {
             const ok = covered.includes(n);

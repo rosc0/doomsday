@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { botAction, runBots, styles } from '../src/rules/bots.ts';
 import { actions, acts, config, disasters, events, isSupply, subKits, supplies } from '../src/rules/data.ts';
-import { createGame, deckSize, health, protection, reduce, slotsUsed } from '../src/rules/game.ts';
+import { alive, createGame, deckSize, protection, reduce, slotsUsed } from '../src/rules/game.ts';
 import type { Action, DoomCard, GameState } from '../src/rules/types.ts';
 
 const people = (n = 2) => Array.from({ length: n }, (_, i) => ({ name: `P${i}`, bot: null }));
@@ -49,31 +49,39 @@ test('each turn starts with five cards', () => {
   assert.equal(deckSize(s.players[0]), 10);
 });
 
-test('supplies are cached only from the hand, one action each', () => {
-  const s = holding('rope', 'soap', 'raft', 'coffee');
-  refused(s, { type: 'cache', card: 3 });
-  const t = play(s, { type: 'cache', card: 0 }, { type: 'cache', card: 0 });
-  assert.deepEqual(t.players[0].caches[0].supplies, ['rope', 'soap']);
-  assert.deepEqual(t.players[0].hand, ['raft', 'coffee']);
-  refused(t, { type: 'cache', card: 0 });
-  s.players[0].caches[0].capacity = 0;
-  refused(s, { type: 'cache', card: 0 });
+test('piles hold supplies and actions separately', () => {
+  const s = createGame(people(4), 1);
+  assert.ok([...s.faceDown, ...s.faceUp].every(isSupply));
+  assert.ok(s.actionPile.length > 0 && !s.actionPile.some(isSupply));
 });
 
-test('the face-up card goes to your hand, once a turn', () => {
+test('supplies are cached only with a card that lets you', () => {
+  const s = holding('rope', 'soap', 'raft', 'stash', 'haul');
+  refused(s, { type: 'cache', card: 0 });
+  let t = play(s, { type: 'play', card: 3 }, { type: 'cache', card: 0 });
+  assert.deepEqual(t.players[0].caches[0].supplies, ['rope']);
+  refused(t, { type: 'cache', card: 0 });
+  t = play(t, { type: 'play', card: 2 }, { type: 'cache', card: 0 }, { type: 'cache', card: 0 });
+  assert.deepEqual(t.players[0].caches[0].supplies, ['rope', 'soap', 'raft']);
+  s.players[0].caches[0].capacity = 0;
+  refused(s, { type: 'play', card: 3 });
+});
+
+test('the face-up card goes to your hand, and uses a pick', () => {
   const s = holding();
   s.faceUp = ['rope', 'raft'];
+  s.players[0].picks = 1;
   const t = play(s, { type: 'takeFaceUp' });
   assert.deepEqual(t.players[0].hand, ['raft']);
   assert.deepEqual(t.faceUp, ['rope']);
   refused(t, { type: 'takeFaceUp' });
-  refused(t, { type: 'look' });
+  refused(t, { type: 'look', pile: 'supplies' });
 });
 
 test('searching keeps one of three and turns the others face up', () => {
   const s = holding('soap');
   s.faceDown.push('raft', 'rope', 'radio');
-  let t = play(s, { type: 'look' });
+  let t = play(s, { type: 'look', pile: 'supplies' });
   assert.deepEqual(t.players[0].look, ['radio', 'rope', 'raft']);
   refused(t, end);
   refused(t, { type: 'cache', card: 0 });
@@ -84,11 +92,20 @@ test('searching keeps one of three and turns the others face up', () => {
   play(t, end);
 });
 
+test('searching actions keeps one and puts the others under the pile', () => {
+  const s = holding();
+  const top = s.actionPile.slice(-3).reverse();
+  const t = play(s, { type: 'look', pile: 'actions' }, { type: 'keep', index: 0 });
+  assert.deepEqual(t.players[0].discard, [top[0]]);
+  assert.equal(t.actionPile.length, s.actionPile.length - 1);
+  assert.deepEqual(t.faceUp, s.faceUp);
+});
+
 test('when the face-down pile runs out, the face-up pile is reshuffled', () => {
   const s = holding();
   s.faceDown = ['soap'];
   s.faceUp = ['rope', 'raft', 'radio'];
-  const t = play(s, { type: 'look' });
+  const t = play(s, { type: 'look', pile: 'supplies' });
   assert.equal(t.players[0].look!.length, 3);
   assert.deepEqual(t.faceUp, ['radio']);
 });
@@ -104,12 +121,35 @@ test('a loose set protects once; each battery counts once; tape fills a gap', ()
   s.players[0].caches[0].supplies = ['filter', 'soap', 'tablets'];
   s = play(s, end, end, brace);
   assert.deepEqual(s.players[0].caches[0].supplies, ['soap']);
-  assert.equal(health(s.players[0]), 8);
+  assert.equal(alive(s.players[0]), 4);
 });
 
-test('building needs a Workshop, and built kits last', () => {
+test('your hand counts in a disaster, then is discarded', () => {
+  let s = withDoom(disaster('minor'));
+  s.players[0].hand = ['filter', 'rope'];
+  s.players[0].caches[0].supplies = ['tablets'];
+  s.players[1].hand = [];
+  s = play(s, end, end);
+  assert.deepEqual(s.players[0].hand, ['filter', 'rope']);
+  s = play(s, brace, brace);
+  assert.equal(s.outcomes[0].lost, null);
+  assert.deepEqual(s.outcomes[0].usedUp.sort(), ['filter', 'tablets']);
+  assert.deepEqual(s.players[0].hand, ['rope']);
+  s = play(s, { type: 'continue' });
+  assert.equal(s.players[0].hand.length, 5);
+});
+
+test('a second cache does not help the first', () => {
+  let s = withDoom(disaster('major'));
+  s.players[0].hand = [];
+  s.players[0].caches = [['water'], ['evacuation']].map((subKits) => ({ capacity: 8, supplies: [], subKits, kits: [] }));
+  s = play(s, end, end, brace);
+  assert.deepEqual(s.outcomes[0].missing, ['evacuation']);
+});
+
+test('building needs a Combine, and built kits last', () => {
   let s = withDoom(disaster('catastrophic'));
-  s.players[0].hand = ['workshop', 'workshop'];
+  s.players[0].hand = ['combine', 'combine'];
   s.players[0].caches[0] = { capacity: 9, supplies: ['filter', 'tablets', 'soap', 'raft', 'rope', 'drybag'], subKits: [], kits: [] };
   s = play(s, { type: 'play', card: 0 });
   assert.deepEqual(s.players[0].caches[0].subKits, ['water', 'evacuation']);
@@ -123,41 +163,47 @@ test('building needs a Workshop, and built kits last', () => {
   assert.deepEqual(s.players[0].caches[0].kits, ['flood']);
 });
 
-test('disasters hurt the family, and a barricade blocks one harm', () => {
+test('a failed disaster costs one life, however much is missing', () => {
   let s = withDoom(disaster('catastrophic'));
   s.players[0].shield = 1;
+  for (const p of s.players) p.hand = [];
   s = play(s, end, end, brace, brace);
-  assert.equal(health(s.players[0]), 8 - 2 * config.harmPerMissing);
+  assert.equal(s.outcomes[0].saved, true);
   assert.equal(s.players[0].shield, 0);
-  assert.equal(health(s.players[1]), 8 - 3 * config.harmPerMissing);
+  assert.equal(alive(s.players[0]), 4);
+  assert.equal(s.outcomes[1].missing.length, 3);
+  assert.equal(alive(s.players[1]), 3);
   assert.equal(s.phase, 'reveal');
 });
 
 test('losing everyone ends your game', () => {
   let s = withDoom(disaster('catastrophic'));
-  s.players[1].family.forEach((f, i) => { f.health = i ? 0 : 1; });
+  s.players[1].hand = [];
+  s.players[1].family.forEach((f, i) => { f.alive = i === 0; });
   s = play(s, end, end, brace, brace);
   assert.equal(s.players[1].out, true);
-  assert.equal(s.outcomes[1].lost.length, 1);
+  assert.equal(s.outcomes[1].lost, s.players[1].family[0].name);
   assert.equal(play(s, { type: 'continue' }).phase, 'over');
 });
 
-test('a check-up heals the hurt but not the lost', () => {
-  const s = holding('checkup', 'checkup');
-  refused(s, { type: 'play', card: 0 });
-  s.players[0].family[0].health = 0;
-  refused(s, { type: 'play', card: 0 });
-  s.players[0].family[1].health = 1;
+test('a field kit builds straight from your hand', () => {
+  const s = holding('fieldkit', 'filter', 'rope', 'tablets');
   const t = play(s, { type: 'play', card: 0 });
-  assert.deepEqual(t.players[0].family.map((f) => f.health), [0, 2, 2, 2]);
+  assert.deepEqual(t.players[0].hand, ['rope']);
+  assert.deepEqual(t.players[0].caches[0].subKits, ['water']);
+  refused(holding('fieldkit', 'filter'), { type: 'play', card: 0 });
 });
 
 test('repack moves a supply to hand, and a hideout adds a cache', () => {
   const s = holding('repack', 'hideout');
   s.players[0].caches[0].supplies = ['rope', 'soap'];
   refused(s, { type: 'play', card: 0 });
-  const t = play(s, { type: 'play', card: 0, from: { cache: 0, supply: 1 } }, { type: 'play', card: 0 }, { type: 'cache', card: 0 });
-  assert.deepEqual(t.players[0].caches.map((c) => c.supplies), [['rope'], ['soap']]);
+  const t = play(s, { type: 'play', card: 0, from: { cache: 0, supply: 1 } }, { type: 'play', card: 0 });
+  assert.deepEqual(t.players[0].hand, ['soap']);
+  assert.deepEqual(t.players[0].caches.map((c) => c.supplies), [['rope'], []]);
+  const full = holding('hideout');
+  full.players[0].caches = Array.from({ length: config.maxCaches }, () => structuredClone(full.players[0].caches[0]));
+  refused(full, { type: 'play', card: 0 });
   assert.ok(!t.players[0].played.includes('hideout'), 'single use');
 });
 
@@ -199,7 +245,7 @@ test('a lookout shows the cards that really come next', () => {
 });
 
 test('bots always finish, and cards never appear or vanish', () => {
-  const total = (s: GameState) => s.faceDown.length + s.faceUp.length + s.players.reduce((n, p) =>
+  const total = (s: GameState) => s.faceDown.length + s.faceUp.length + s.actionPile.length + s.players.reduce((n, p) =>
     n + deckSize(p) + (p.look?.length ?? 0) + p.caches.reduce((m, c) => m + c.supplies.length
       + [...c.subKits, ...c.kits.flatMap((k) => disasters[k].needs)].reduce((x, id) => x + subKits[id].needs.length, 0), 0), 0);
   for (let seed = 1; seed <= 60; seed++) {

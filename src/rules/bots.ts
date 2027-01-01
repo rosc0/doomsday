@@ -1,5 +1,5 @@
-import { actions, config, disasters, isSupply, subKits, supplies } from './data.ts';
-import { blocked, buildAll, built, hasRoom, health, pendingNeeds, protection, reduce, score, slotsUsed } from './game.ts';
+import { actions, disasters, isSupply, subKits, supplies } from './data.ts';
+import { blocked, buildAll, built, hasRoom, pendingNeeds, protection, reduce, score, slotsUsed } from './game.ts';
 import type { Action, GameState, Player } from './types.ts';
 
 /** How a bot plays. Bots only use what a person in their seat could see. */
@@ -9,11 +9,11 @@ interface Style {
   /** How much it wants each action card. A needed supply is worth about 3. */
   likes: Record<string, number>;
 }
-const common = { scavenge: 2.2, coffee: 2, planning: 2.6, workshop: 2, hideout: 0.2, shelving: 1.6, checkup: 1.2, barricade: 1.2, lookout: 1, repack: 0.3, sabotage: 0.8 };
+const common = { stash: 2.8, haul: 2.6, combine: 2.2, fieldkit: 1.2, forage: 2.2, coffee: 2, planning: 2.6, shelving: 1.6, hideout: 0.3, barricade: 2, lookout: 1, repack: 0.2, sabotage: 0.8 };
 export const styles: Record<string, Style> = {
   specialist: { kinds: 1, likes: common },
   generalist: { kinds: 3, likes: { ...common, shelving: 2.2 } },
-  engineer: { kinds: 2, likes: { ...common, planning: 3.4, scavenge: 3, workshop: 2.6, sabotage: 0.4 } },
+  engineer: { kinds: 2, likes: { ...common, planning: 3.4, forage: 3, haul: 3.2, sabotage: 0.4 } },
 };
 
 const owned = (p: Player) => [...p.deck, ...p.hand, ...p.played, ...p.discard];
@@ -24,8 +24,7 @@ function worth(s: GameState, p: Player, me: number, id: string): number {
   const mine = owned(p);
   if (!isSupply(id)) {
     const copies = mine.filter((c) => c === id).length;
-    const hurt = id === 'checkup' ? config.family.length * config.healthEach - health(p) : 0;
-    return (style.likes[id] ?? 0) / (1 + copies * 0.7) + Math.min(hurt, 3) * 0.5;
+    return (style.likes[id] ?? 0) / (1 + copies * 0.5);
   }
   if (supplies[id].wild) return 2.8;
   const cache = p.caches[p.active];
@@ -53,7 +52,7 @@ export function botAction(s: GameState): Action {
   if (s.phase === 'reveal') return { type: 'continue' };
   if (s.phase === 'brace' && s.doomNow?.kind === 'disaster') {
     const needs = disasters[s.doomNow.disaster].severity[s.doomNow.severity];
-    const missing = p.caches.map((c) => protection(c, needs).missing.length);
+    const missing = p.caches.map((c) => protection(c, needs, p.hand).missing.length);
     return { type: 'brace', cache: missing.indexOf(Math.min(...missing)) };
   }
   if (p.look) {
@@ -62,21 +61,24 @@ export function botAction(s: GameState): Action {
   }
   if (p.peek) return { type: 'closePeek' };
 
+  const cache = p.caches[p.active];
   const usable = p.hand.map((id, i) => ({ id, i })).filter(({ i }) => !blocked(s, p, i));
   // Cards that pay for themselves come first.
-  const free = usable.find(({ id }) => !isSupply(id) && (actions[id].actions ?? 0) >= 1 && id !== 'repack'
-    && (id !== 'shelving' || !hasRoom(p.caches[p.active])) && id !== 'hideout');
-  if (free) return { type: 'play', card: free.i };
-  if (p.picks > 0) {
+  const free = usable.find(({ id }) => !isSupply(id) && (actions[id].actions ?? 0) >= 1
+    && !['stash', 'repack', 'hideout'].includes(id) && (id !== 'shelving' || cache.capacity - slotsUsed(cache) < 2));
+  if (free && p.stash < 1) return { type: 'play', card: free.i };
+  if (p.picks > 0 && p.stash < 1) {
+    const mine = owned(p);
+    const share = mine.filter((id) => !isSupply(id)).length / mine.length;
     const top = s.faceUp[s.faceUp.length - 1];
     if (top && value(top) >= 3) return { type: 'takeFaceUp' };
-    if (s.faceDown.length + s.faceUp.length > 1) return { type: 'look' };
+    if (share < 0.5 && !s.pending && s.actionPile.length) return { type: 'look', pile: 'actions' };
+    if (s.faceDown.length + s.faceUp.length > 1) return { type: 'look', pile: 'supplies' };
   }
 
   // Spend what is left on the most useful thing in hand. A supply is worth more once it finishes a set.
-  const cache = p.caches[p.active];
   const urgency = pendingNeeds(s);
-  const gain = ({ id }: { id: string }) => {
+  const gain = ({ id }: { id: string }): number => {
     if (isSupply(id)) {
       const helps = (needs: string[]) => protection(cache, needs).covered.length;
       const withIt = { ...cache, supplies: [...cache.supplies, id] };
@@ -95,10 +97,14 @@ export function botAction(s: GameState): Action {
       }
       return supplies[id].wild ? 1.5 + finishes * 3 : fit && fit + finishes * 3;
     }
-    const { effect } = actions[id];
+    const { effect, stash } = actions[id];
+    if (stash) {
+      const loads = p.hand.filter(isSupply).map((x) => gain({ id: x })).filter((g) => g > 0).sort((a, b) => b - a);
+      return loads.slice(0, stash).reduce((n, g) => n + g, 0);
+    }
     if (effect === 'build') return buildAll(s, cache).made.length * 2.5;
-    if (effect === 'heal') return 3.2;
-    if (effect === 'shield') return 2.2;
+    if (effect === 'fieldkit') return 4;
+    if (effect === 'shield') return 3;
     if (effect === 'sabotage') return 1;
     return 0;
   };

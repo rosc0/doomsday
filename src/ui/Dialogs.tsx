@@ -40,7 +40,7 @@ const survivors = (p: Player) => (p.out ? 'Nobody left' : `${alive(p)} of ${p.fa
 export function Look({ cards, keep }: { cards: string[]; keep: (i: number) => void }) {
   return (
     <Dialog title="Keep one">
-      <p>It joins your deck for a later hand. The rest go on the face-up pile, where the next family can take them.</p>
+      <p>It joins your deck for a later hand.{isSupply(cards[0]) && ' The rest go on the face-up pile, where the next family can take them.'}</p>
       <div className="look">
         {cards.map((id, i) => (
           <button key={i} onClick={() => keep(i)}>
@@ -55,19 +55,15 @@ export function Look({ cards, keep }: { cards: string[]; keep: (i: number) => vo
 export function Brace({ game, me, send }: { game: GameState; me: Player; send: Send }) {
   const doom = game.doomNow;
   const needs = doom?.kind === 'disaster' ? disasters[doom.disaster].severity[doom.severity] : [];
-  const results = me.caches.map((c) => protection(c, needs));
+  const results = me.caches.map((c) => protection(c, needs, me.hand));
   const fewest = Math.min(...results.map((r) => r.missing.length));
   const [cache, setCache] = useState(results.findIndex((r) => r.missing.length === fewest));
   if (doom?.kind !== 'disaster') return null;
   const { title, text } = describe(doom);
-  const risk = (n: number) => {
-    if (!n) return 'Everyone is safe';
-    const harm = Math.max(0, n * config.harmPerMissing - me.shield);
-    return harm ? `Your family takes ${harm} harm` : 'Your barricade holds';
-  };
+  const risk = (n: number) => (!n ? 'Everyone survives' : me.shield ? 'Your barricade saves a life' : 'You lose someone');
   return (
     <Dialog title={title} sign={doom.disaster}>
-      <p>{text} {me.caches.length > 1 && 'Choose the cache to shelter with.'}</p>
+      <p>{text} {me.caches.length > 1 ? 'Choose one cache. The supplies in your hand count too.' : 'Your cache and the supplies in your hand both count.'}</p>
       <div className="choices">
         {results.map((r, i) => (
           <button key={i} aria-pressed={cache === i} onClick={() => setCache(i)}>
@@ -84,18 +80,14 @@ export function Brace({ game, me, send }: { game: GameState; me: Player; send: S
 }
 
 function outcomeText(o: Outcome): string {
-  const parts: string[] = [];
-  if (!o.missing.length) return 'Everyone is safe.';
-  if (o.blocked) parts.push('The barricade took some of it.');
-  if (o.hurt.length) parts.push(`${list(o.hurt)} got hurt.`);
-  if (o.lost.length) parts.push(`${list(o.lost)} didn’t make it.`);
-  return parts.join(' ');
+  if (o.lost) return `${o.lost} didn’t make it.`;
+  return o.saved ? 'The barricade saved a life.' : 'Everyone survived.';
 }
 
 export function Reveal({ game, me, send }: { game: GameState; me: number; send: Send }) {
   const doom = game.doomNow!;
   const { title, text, sign } = describe(doom);
-  const news = game.log.filter((l) => l.round === game.round && /^(built|lost|found|healed|opened)/.test(l.text));
+  const news = game.log.filter((l) => l.round === game.round && /^(built|lost|found|opened)/.test(l.text));
   const mine = game.outcomes.find((o) => o.player === me);
   return (
     <Dialog title={title} sign={sign}>
@@ -104,7 +96,7 @@ export function Reveal({ game, me, send }: { game: GameState; me: number; send: 
       {game.outcomes.length > 0 && (
         <ul className="results">
           {game.outcomes.map((o) => (
-            <li key={o.player} className={o.missing.length ? 'bad' : 'good'}><b>{game.players[o.player].name}</b> {outcomeText(o)}</li>
+            <li key={o.player} className={o.lost ? 'bad' : 'good'}><b>{game.players[o.player].name}</b> {outcomeText(o)}</li>
           ))}
         </ul>
       )}
@@ -214,13 +206,12 @@ export function Help({ close, restart }: { close: () => void; restart: () => voi
   return (
     <Dialog title="Keep your family alive">
       <ol className="how">
-        <li><b>Cache supplies.</b> You get five cards and {config.actionsPerTurn} actions a turn. Each supply you cache or card you play uses one.</li>
-        <li><b>Pick once from the piles.</b> Take the face-up card now, or search {config.lookAt} face-down cards and keep one for later.</li>
-        <li><b>Match sets.</b> A full set of loose supplies protects you once, then it’s used up. Play a Toolbox to build it into a kit that lasts.</li>
-        <li><b>Survive.</b> Each round ends with a doom card. Every set you’re missing hurts someone, and a second hit loses them.</li>
+        <li><b>Pick {config.picksPerTurn} cards a turn.</b> Take the face-up supply now, or look at {config.lookAt} supplies or actions and keep one for later.</li>
+        <li><b>Play action cards.</b> You get {config.actionsPerTurn} actions a turn. Stash and Big haul let you cache supplies from your hand. Combine turns a full set into a kit that lasts.</li>
+        <li><b>Survive.</b> Each round ends with a doom card. In a disaster you use one cache, plus the supplies still in your hand. If anything is missing, you lose someone.</li>
       </ol>
-      <p>Warnings give you one round to prepare. Some are false alarms.</p>
-      <p>After {config.rounds} rounds, each healthy person is worth {points.health * config.healthEach} points, each hurt person {points.health}, each built set {points.subKit} and each complete kit {points.completeKit}.</p>
+      <p>Loose supplies are used up when they save you. Kits are not. Warnings give you one round to prepare, but some are false alarms.</p>
+      <p>After {config.rounds} rounds, each person alive is worth {points.life} points, each kit {points.subKit} and each complete kit {points.completeKit}.</p>
       <button className="go wide" onClick={close}>Play</button>
       <button className="wide" onClick={restart}>Start a new game</button>
     </Dialog>

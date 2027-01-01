@@ -6,8 +6,10 @@
 
 - **Your family is your health.** Disasters hurt people, not your deck.
 - **No money.** Your deck is supplies and action cards. There is no shop.
-- **You work from your hand of five.** You can only cache a supply, or change a cache, with a card you are holding.
-- **Supplies come from two shared piles,** one face up and one face down, with a choice from the top three.
+- **You work from your hand of five.** Caching, combining and opening caches all need the right action card.
+- **The supply piles hold only supplies.** One is face up, and one is face down with a choice from the top three.
+- **Start with one cache, three at most.**
+- **In a disaster you use one cache plus your current hand.** If that doesn't cover everything, you lose one life.
 
 ## How that works for now
 
@@ -15,20 +17,21 @@ These fill the gaps, and are starting points for playtesting.
 
 | Question | Prototype answer |
 | --- | --- |
-| Family | Four people. The first hit hurts someone, a second loses them. Who gets hit is random |
-| Harm | One per sub-kit missing from the cache you shelter with |
-| A turn | Draw 5, then 2 actions and 1 pick from the piles. Caching a supply or playing a card costs an action |
-| Face-up pile | Take the top card into your hand now |
-| Face-down pile | Look at 3 and keep 1, which goes to your discard pile. The other 2 go face up, where the next player can take them |
-| Action cards | Mixed into the same piles as supplies |
-| Loose supplies | A full set protects you once and is then used up |
-| Building | Needs a Toolbox. Builds everything possible in one cache. Built sub-kits and complete kits last all game |
-| Cache size | 6 slots. Supplies and sub-kits take 1, complete kits take 2. Shelving adds 2, Hideout adds a cache |
-| Several caches | You shelter with one, so spreading out has a cost |
-| Winner | After 15 rounds: 2 points per health, 1 per sub-kit, 5 per complete kit. A family with nobody left ranks last |
-| Warnings | The disaster strikes at the end of the next round. Some are false alarms, and later acts have disasters with no warning |
+| Lives | Four people, one life each. A failed disaster costs one life, however much is missing. Who dies is random |
+| A turn | Draw 5, then 2 actions and 2 picks |
+| Your hand | What you don't play stays in hand until the doom card, then is discarded at the start of your next turn |
+| Face-up supplies | A pick takes the top card into your hand now |
+| Face-down supplies | A pick looks at 3 and keeps 1 for a later hand. The other 2 go face up |
+| Gaining action cards | A separate face-down pile: a pick looks at 3 and keeps 1. Added so decks can still grow |
+| Caching | Stash caches 1 supply, Big haul up to 3 |
+| Combining | Combine builds every full set in a cache. Field kit builds one straight from your hand |
+| Loose supplies | A full set protects you once, split between cache and hand if need be, and is then used up |
+| Built kits | Sub-kits and complete kits last all game |
+| Cache size | 8 slots. Supplies and sub-kits take 1, complete kits take 2. Shelving adds 2 |
+| Winner | After 15 rounds: 5 points per life, 1 per sub-kit, 3 per complete kit. A family with nobody left ranks last |
+| Warnings | The disaster strikes at the end of the next round. Some are false alarms, and later acts have a disaster with no warning |
 | Comms | One sub-kit serves both flood and blackout |
 
-Cache size is the strongest balance lever found so far: at 8 slots, simulated families were almost never lost. Extra actions or picks changed little.
+Balance notes from simulation: with one life lost per failure, 6-slot caches and one pick wiped out half of the families. At 8 slots, 2 picks and slightly fewer disasters, about 2 of 4 people survive and 1 family in 8 is wiped out. Bots never open a second cache, so that choice is untested.
 
 Left out for now: Wildfire, Food shortage, trading and online play.

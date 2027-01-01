@@ -27,14 +27,18 @@ export function Piles({ game, me, send }: { game: GameState; me: Player; send: (
   const top = game.faceUp[game.faceUp.length - 1];
   const off = me.picks < 1;
   return (
-    <section className="piles" aria-label="Supply piles">
+    <section className="piles" aria-label="Piles">
       <button disabled={off || !top} onClick={() => send({ type: 'takeFaceUp' })}>
-        <span className={`card ${top && isSupply(top) ? 'supply' : 'action'}`}>{top && <Face id={top} />}</span>
-        <span><b>Take this</b>Goes into your hand now</span>
+        <span className="card supply">{top && <Face id={top} />}</span>
+        <b>Take it</b><span>Into your hand</span>
       </button>
-      <button disabled={off} onClick={() => send({ type: 'look' })}>
-        <span className="card back"><b>{config.lookAt}</b></span>
-        <span><b>Search</b>See {config.lookAt}, keep 1 for a later hand</span>
+      <button disabled={off} onClick={() => send({ type: 'look', pile: 'supplies' })}>
+        <span className="card back"><Icon id="crate" /></span>
+        <b>Supplies</b><span>See {config.lookAt}, keep 1</span>
+      </button>
+      <button disabled={off || !game.actionPile.length} onClick={() => send({ type: 'look', pile: 'actions' })}>
+        <span className="card back gold"><Icon id="bolt" /></span>
+        <b>Actions</b><span>See {config.lookAt}, keep 1</span>
       </button>
     </section>
   );

@@ -1,15 +1,15 @@
 {
   "events": {
     "quiet": { "name": "All quiet", "text": "Nothing happens. Make the most of it." },
-    "drop": { "name": "Supply drop", "text": "Everyone adds the next face-down card to their deck." },
+    "drop": { "name": "Supply drop", "text": "Everyone adds the next face-down supply to their deck." },
     "looting": { "name": "Looting", "text": "Everyone loses a random loose supply. Built kits are safe." },
     "roadblock": { "name": "Roadblocks", "text": "Everyone draws one card fewer next turn." },
     "daylight": { "name": "Long daylight", "text": "Everyone has one more action next turn." },
-    "neighbours": { "name": "Good neighbours", "text": "Every family heals one hurt person." }
+    "shop": { "name": "Abandoned shop", "text": "Everyone has one more pick next turn." }
   },
   "acts": [
-    { "name": "Early signs", "events": ["quiet", "quiet", "drop", "drop", "daylight"], "warnings": ["minor", "minor", "minor"], "falseAlarms": ["minor"], "sudden": [] },
-    { "name": "Things get worse", "events": ["quiet", "neighbours", "looting", "roadblock"], "warnings": ["major", "major", "major"], "falseAlarms": ["major"], "sudden": ["minor", "minor"] },
-    { "name": "The end", "events": ["looting", "neighbours"], "warnings": ["catastrophic", "catastrophic", "catastrophic"], "falseAlarms": [], "sudden": ["major", "major"] }
+    { "name": "Early signs", "events": ["quiet", "quiet", "quiet", "drop", "drop", "daylight", "shop"], "warnings": ["minor", "minor"], "falseAlarms": ["minor"], "sudden": [] },
+    { "name": "Things get worse", "events": ["quiet", "quiet", "shop", "looting", "roadblock"], "warnings": ["major", "major", "major"], "falseAlarms": ["major"], "sudden": ["minor"] },
+    { "name": "The end", "events": ["quiet", "looting", "shop"], "warnings": ["major", "catastrophic", "catastrophic"], "falseAlarms": [], "sudden": ["major"] }
   ]
 }

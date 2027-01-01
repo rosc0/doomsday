@@ -3,17 +3,31 @@
   "roundsPerAct": 5,
   "handSize": 5,
   "actionsPerTurn": 2,
-  "picksPerTurn": 1,
+  "picksPerTurn": 2,
   "lookAt": 3,
   "startingDeck": {
-    "batteries": 1, "rope": 1, "soap": 1, "gloves": 1, "tablets": 1,
-    "scavenge": 2, "coffee": 2, "workshop": 1
+    "batteries": 1,
+    "rope": 1,
+    "soap": 1,
+    "gloves": 1,
+    "tablets": 1,
+    "stash": 3,
+    "combine": 1,
+    "coffee": 1
   },
-  "family": ["Nan", "Jo", "Sam", "Pip"],
-  "healthEach": 2,
-  "harmPerMissing": 1,
-  "cacheCapacity": 6,
+  "family": [
+    "Nan",
+    "Jo",
+    "Sam",
+    "Pip"
+  ],
+  "cacheCapacity": 8,
+  "maxCaches": 3,
   "completeKitSlots": 2,
   "copiesPerPlayer": 1,
-  "points": { "health": 2, "subKit": 1, "completeKit": 5 }
+  "points": {
+    "life": 5,
+    "subKit": 1,
+    "completeKit": 3
+  }
 }

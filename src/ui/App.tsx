@@ -8,7 +8,7 @@ import { explain, Face, Piles } from './Cards.tsx';
 import { Brace, GameOver, Help, KitList, Look, Peek, PickRival, PickSupply, Reveal, Rivals } from './Dialogs.tsx';
 import { Family, RoundTrack, Threat } from './Status.tsx';
 
-const SAVE = 'doomsday-2';
+const SAVE = 'doomsday-3';
 const ME = 0;
 const SEATS = [
   { name: 'You', bot: null },
@@ -35,7 +35,10 @@ export function App() {
     if (next === game) return;
     setPast(UNDOABLE.has(action.type) ? [...past, game] : []);
     if (action.type !== 'selectCache') setSelected(null);
-    setGame(runBots(next));
+    let after = runBots(next);
+    // With nobody left to play for, let the rivals finish and show the result.
+    while (action.type === 'continue' && after.players[ME].out && after.phase !== 'over') after = runBots(reduce(after, action));
+    setGame(after);
   };
   const close = () => setDialog(null);
   const restart = () => { setPast([]); setSelected(null); setGame(newGame()); close(); };
@@ -52,7 +55,10 @@ export function App() {
     if (effect === 'repack') return setDialog('repack');
     send({ type: 'play', card: selected });
   };
-  const idle = me.actions < 1 && me.picks < 1;
+  const canStash = me.stash > 0 && me.hand.some((_, i) => isSupply(me.hand[i]) && !blocked(game, me, i));
+  const idle = me.picks < 1 && !canStash && !me.hand.some((_, i) => !blocked(game, me, i));
+  const hint = canStash ? `Choose a supply to cache. ${me.stash} left.`
+    : idle ? 'Nothing left to do. Your hand stays with you until the doom card.' : 'Tap a card to see what it does.';
 
   return (
     <>
@@ -77,13 +83,13 @@ export function App() {
         <div className="hand" role="group" aria-label="Your hand">
           {me.hand.map((id, i) => (
             <button key={`${i}-${id}`} aria-pressed={selected === i} onClick={() => setSelected(selected === i ? null : i)}
-              className={`card ${isSupply(id) ? 'supply' : 'action'}`}><Face id={id} /></button>
+              className={`card ${isSupply(id) ? 'supply' : 'action'} ${canStash && isSupply(id) ? 'ready' : ''}`}><Face id={id} /></button>
           ))}
           {!me.hand.length && <p>Your hand is empty.</p>}
         </div>
         <p className="about" aria-live="polite">
-          {card ? <><b>{cardName(card)}.</b> {why ?? explain(card)}</>
-            : idle ? 'Nothing left to do this turn.' : 'Tap a card to see what it does.'}
+          {card ? <><b>{cardName(card)}.</b> {isSupply(card) ? explain(card) : why ?? explain(card)}{isSupply(card) && why && ` ${why}`}</>
+            : hint}
         </p>
         <div className="turn">
           <span className="left" data-testid="left"><b>{me.actions}</b> {me.actions === 1 ? 'action' : 'actions'}<br /><b>{me.picks}</b> {me.picks === 1 ? 'pick' : 'picks'}</span>
