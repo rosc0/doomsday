@@ -90,7 +90,7 @@ export function botAction(s: GameState): Action {
     const missing = p.caches.map((c) => protection(c, needs, p.hand).missing.length);
     const cache = missing.indexOf(Math.min(...missing));
     const choices: Choice[] = defaultChoices(p, cache, needs);
-    if (style.gambles && choices.every((c) => c === 'cover') && freeBeds(p) > 0 && !p.family.some((f) => f.hurt)) {
+    if (style.gambles && !choices.some((c) => c !== 'cover') && freeBeds(p) > 0 && !p.family.some((f) => f.hurt)) {
       const shelf = p.caches.flatMap((c) => c.supplies);
       const cheap = needs.findIndex((n) => !built(p.caches[cache], n) && shelf.includes(injuries[subKits[n].hurt].cure));
       if (cheap >= 0) choices[cheap] = p.family.findIndex((f) => f.alive);
