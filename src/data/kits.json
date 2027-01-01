@@ -1,0 +1,26 @@
+{
+  "subKits": {
+    "water": { "name": "Water purification", "needs": ["filter", "tablets"] },
+    "evacuation": { "name": "Evacuation", "needs": ["raft", "rope", "drybag"] },
+    "comms": { "name": "Communications", "needs": ["radio", "batteries"] },
+    "power": { "name": "Backup power", "needs": ["solar", "batteries"] },
+    "lighting": { "name": "Lighting", "needs": ["torch", "batteries"] },
+    "protective": { "name": "Protective gear", "needs": ["masks", "gloves"] },
+    "sanitation": { "name": "Sanitation", "needs": ["disinfectant", "soap"] },
+    "medical": { "name": "Medical", "needs": ["firstaid", "thermometer"] }
+  },
+  "disasters": {
+    "flood": {
+      "name": "Flood", "kit": "Flood survival kit", "needs": ["water", "evacuation", "comms"],
+      "severity": { "minor": ["water"], "major": ["water", "evacuation"], "catastrophic": ["water", "evacuation", "comms"] }
+    },
+    "blackout": {
+      "name": "Blackout", "kit": "Off-grid kit", "needs": ["lighting", "power", "comms"],
+      "severity": { "minor": ["lighting"], "major": ["power", "comms"], "catastrophic": ["lighting", "power", "comms"] }
+    },
+    "pandemic": {
+      "name": "Pandemic", "kit": "Medical preparedness kit", "needs": ["protective", "sanitation", "medical"],
+      "severity": { "minor": ["protective"], "major": ["protective", "sanitation"], "catastrophic": ["protective", "sanitation", "medical"] }
+    }
+  }
+}

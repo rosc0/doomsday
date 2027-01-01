@@ -1,0 +1,9 @@
+# Doomsday
+
+Competitive survival deckbuilder in the browser. The design doc is `docs/DESIGN.md`; choices it left open are in `docs/DECISIONS.md`. Update DECISIONS when a rule changes.
+
+- `src/rules`: the whole game as `reduce(state, action)`. No React, no DOM, no `Math.random`.
+- `src/data`: cards, supplies, kits, doom decks and balance, as JSON. Prefer a data change to a code change.
+- `src/ui`: React. Only reads state and sends actions.
+- After a balance change, run `npm run simulate` and compare.
+- Must work on a 360px wide phone and on desktop.

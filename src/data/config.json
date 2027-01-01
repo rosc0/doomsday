@@ -1,0 +1,35 @@
+{
+  "rounds": 15,
+  "roundsPerAct": 5,
+  "handSize": 5,
+  "startingDeck": {
+    "cash": 7,
+    "coffee": 2,
+    "scavenger": 1
+  },
+  "cacheCapacity": 6,
+  "cacheCosts": [
+    6,
+    9,
+    12
+  ],
+  "completeKitSlots": 2,
+  "completeKitCost": 2,
+  "transferTokens": 1,
+  "subKitsUsedUp": true,
+  "cardsLostPerMissing": 1,
+  "minimumDeck": 5,
+  "stockPerPlayer": 1,
+  "points": {
+    "subKit": 2,
+    "completeKit": 6,
+    "extraCache": 2,
+    "looseSupplies": 0.5,
+    "allKits": 5,
+    "survived": {
+      "minor": 1,
+      "major": 2,
+      "catastrophic": 4
+    }
+  }
+}

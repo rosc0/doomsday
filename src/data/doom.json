@@ -1,0 +1,16 @@
+{
+  "events": {
+    "quiet": { "name": "All quiet", "text": "Nothing happens. Make the most of it." },
+    "spike": { "name": "Panic buying", "text": "Supplies cost $1 more next round." },
+    "surplus": { "name": "Surplus sale", "text": "Supplies cost $1 less next round." },
+    "drop": { "name": "Supply drop", "text": "Everyone gains a random supply." },
+    "looting": { "name": "Looting", "text": "Everyone loses a random loose supply. Kits are safe." },
+    "grant": { "name": "Emergency funding", "text": "Everyone starts next turn with $2." },
+    "roadblock": { "name": "Roadblocks", "text": "Everyone draws one card fewer next turn." }
+  },
+  "acts": [
+    { "name": "Early signs", "events": ["quiet", "quiet", "surplus", "drop", "grant", "spike"], "warnings": ["minor", "minor", "minor"], "falseAlarms": ["minor"], "sudden": [] },
+    { "name": "Things get worse", "events": ["quiet", "spike", "looting", "roadblock"], "warnings": ["major", "major", "major"], "falseAlarms": ["major"], "sudden": ["minor", "minor"] },
+    { "name": "The end", "events": ["looting", "roadblock"], "warnings": ["catastrophic", "catastrophic", "catastrophic"], "falseAlarms": [], "sudden": ["major", "major"] }
+  ]
+}
