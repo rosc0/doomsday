@@ -7,7 +7,7 @@ import { Icon } from './icons.tsx';
 export function Shelf({ cache, pick }: { cache: Cache; pick?: (i: number) => void }) {
   const empty = cache.capacity - slotsUsed(cache);
   return (
-    <ul className="shelf">
+    <ul className={`shelf ${cache.capacity === 3 ? 'three' : ''}`}>
       {cache.kits.map((id) => <li key={id} className={`kit ${id}`}><Icon id={id} /><span>{disasters[id].kit}</span></li>)}
       {cache.subKits.map((id) => <li key={id} className="sub"><Icon id={subKits[id].needs[0]} /><span>{subKits[id].name}</span></li>)}
       {cache.supplies.map((id, i) => (

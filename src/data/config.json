@@ -1,5 +1,4 @@
 {
-  "rounds": 15,
   "roundsPerAct": 5,
   "handSize": 5,
   "actionsPerTurn": 2,
@@ -21,13 +20,8 @@
     "Sam",
     "Pip"
   ],
-  "cacheCapacity": 8,
+  "cacheCapacity": 3,
   "maxCaches": 3,
   "completeKitSlots": 2,
-  "copiesPerPlayer": 1,
-  "points": {
-    "life": 5,
-    "subKit": 1,
-    "completeKit": 3
-  }
+  "copiesPerPlayer": 1
 }

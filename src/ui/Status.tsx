@@ -1,18 +1,19 @@
-import { acts, config, disasters, subKits } from '../rules/data.ts';
+import { acts, disasters, subKits } from '../rules/data.ts';
 import { actOf, protection } from '../rules/game.ts';
 import type { GameState, Person, Player } from '../rules/types.ts';
 import { Figure, Icon, Sign } from './icons.tsx';
 
-export function RoundTrack({ game }: { game: GameState }) {
+/** The round, and how many people each rival has left. */
+export function Standing({ game, me, open }: { game: GameState; me: number; open: () => void }) {
   return (
-    <div className="track">
-      <span>Round {game.round} of {config.rounds}</span>
-      <div aria-hidden="true">
-        {Array.from({ length: config.rounds }, (_, i) => (
-          <i key={i} className={`act${actOf(i + 1)} ${i + 1 < game.round ? 'done' : i + 1 === game.round ? 'now' : ''}`} />
-        ))}
-      </div>
-    </div>
+    <button className="standing" onClick={open}>
+      <b>Round {game.round}</b>
+      {game.players.map((p, i) => i !== me && (
+        <span key={p.name} className={p.out ? 'out' : ''} aria-label={`${p.name}: ${p.family.filter((f) => f.alive).length} alive`}>
+          {p.name}<i aria-hidden="true">{p.family.map((f) => <em key={f.name} className={f.alive ? 'on' : ''} />)}</i>
+        </span>
+      ))}
+    </button>
   );
 }
 
@@ -31,8 +32,13 @@ export function Family({ family, shield }: { family: Person[]; shield: number })
 
 export function Threat({ game, me }: { game: GameState; me: Player }) {
   const { pending } = game;
+  const act = acts[actOf(game.round)];
   if (!pending) {
-    return <section className="threat clear"><p><b>{acts[actOf(game.round)].name}.</b> {acts[actOf(game.round)].sudden.length ? 'No warning, but stay ready.' : 'No warnings yet.'}</p></section>;
+    return (
+      <section className="threat clear">
+        <p><b>{act.name}.</b> {act.kitsBreak ? 'Kits now break when they save you.' : act.sudden.length ? 'No warning, but stay ready.' : 'No warnings yet.'}</p>
+      </section>
+    );
   }
   const d = disasters[pending.disaster];
   const needs = d.severity[pending.severity];

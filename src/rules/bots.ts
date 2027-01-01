@@ -1,5 +1,5 @@
 import { actions, disasters, isSupply, subKits, supplies } from './data.ts';
-import { blocked, buildAll, built, hasRoom, pendingNeeds, protection, reduce, score, slotsUsed } from './game.ts';
+import { blocked, buildAll, built, hasRoom, pendingNeeds, protection, ranking, reduce, slotsUsed } from './game.ts';
 import type { Action, GameState, Player } from './types.ts';
 
 /** How a bot plays. Bots only use what a person in their seat could see. */
@@ -9,10 +9,10 @@ interface Style {
   /** How much it wants each action card. A needed supply is worth about 3. */
   likes: Record<string, number>;
 }
-const common = { stash: 2.8, haul: 2.6, combine: 2.2, fieldkit: 1.2, forage: 2.2, coffee: 2, planning: 2.6, shelving: 1.6, hideout: 0.3, barricade: 2, lookout: 1, repack: 0.2, sabotage: 0.8 };
+const common = { stash: 2.8, haul: 2.6, combine: 2.2, fieldkit: 1.2, forage: 2.2, coffee: 2, planning: 2.6, shelving: 3.4, trash: 1.8, run: 2.6, hideout: 0.3, barricade: 2, lookout: 1, repack: 0.2, sabotage: 0.8 };
 export const styles: Record<string, Style> = {
   specialist: { kinds: 1, likes: common },
-  generalist: { kinds: 3, likes: { ...common, shelving: 2.2 } },
+  generalist: { kinds: 3, likes: { ...common, shelving: 3.8 } },
   engineer: { kinds: 2, likes: { ...common, planning: 3.4, forage: 3, haul: 3.2, sabotage: 0.4 } },
 };
 
@@ -47,6 +47,7 @@ function worth(s: GameState, p: Player, me: number, id: string): number {
 export function botAction(s: GameState): Action {
   const me = s.current;
   const p = s.players[me];
+  const style = styles[p.bot ?? 'generalist'];
   const value = (id: string) => worth(s, p, me, id);
 
   if (s.phase === 'reveal') return { type: 'continue' };
@@ -65,8 +66,16 @@ export function botAction(s: GameState): Action {
   const usable = p.hand.map((id, i) => ({ id, i })).filter(({ i }) => !blocked(s, p, i));
   // Cards that pay for themselves come first.
   const free = usable.find(({ id }) => !isSupply(id) && (actions[id].actions ?? 0) >= 1
-    && !['stash', 'repack', 'hideout'].includes(id) && (id !== 'shelving' || cache.capacity - slotsUsed(cache) < 2));
+    && !['stash', 'repack', 'hideout', 'trash'].includes(id) && (id !== 'shelving' || cache.capacity < 9));
   if (free && p.stash < 1) return { type: 'play', card: free.i };
+  const bin = usable.find(({ id }) => id === 'trash');
+  if (bin && p.stash < 1) {
+    // Only bins cards it can't use now and doesn't much want.
+    const junk = p.hand.map((id, i) => ({ id, i })).filter(({ id, i }) => i !== bin.i && !isSupply(id)
+      && (style.likes[id] < 1.5 || blocked(s, p, i) && style.likes[id] < 2.7));
+    junk.sort((a, b) => style.likes[a.id] - style.likes[b.id]);
+    if (junk.length) return { type: 'play', card: bin.i, trash: junk[0].i };
+  }
   if (p.picks > 0 && p.stash < 1) {
     const mine = owned(p);
     const share = mine.filter((id) => !isSupply(id)).length / mine.length;
@@ -93,7 +102,7 @@ export function botAction(s: GameState): Action {
         const ready = others.filter((n) => cache.supplies.includes(n)).length / others.length;
         const coming = others.filter((n) => pool.includes(n)).length / others.length;
         // Loose ends are only worth shelf space while there is plenty of it.
-        if (ready === 1 || coming === 1 && spare > 1 || spare > 3) fit = Math.max(fit, 1 + ready * 2 + coming);
+        if (ready === 1 || coming === 1 && spare > 0 || spare > 2) fit = Math.max(fit, 1 + ready * 2 + coming);
       }
       return supplies[id].wild ? 1.5 + finishes * 3 : fit && fit + finishes * 3;
     }
@@ -111,8 +120,7 @@ export function botAction(s: GameState): Action {
   const best = usable.map((u) => ({ ...u, gain: gain(u) })).sort((a, b) => b.gain - a.gain)[0];
   if (!best || best.gain <= 0) return { type: 'endTurn' };
   if (isSupply(best.id)) return { type: 'cache', card: best.i };
-  const rivals = s.players.map((_, i) => i).filter((i) => i !== me && !s.players[i].out && s.players[i].caches.some((c) => c.supplies.length));
-  rivals.sort((a, b) => score(s.players[b]) - score(s.players[a]));
+  const rivals = ranking(s).filter((i) => i !== me && !s.players[i].out && s.players[i].caches.some((c) => c.supplies.length));
   return { type: 'play', card: best.i, target: rivals[0] };
 }
 

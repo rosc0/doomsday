@@ -13,6 +13,8 @@ export const disasters = kitData.disasters as Record<string, DisasterDef>;
 export const events = doomData.events as Record<string, { name: string; text: string }>;
 export const acts = doomData.acts as {
   name: string; events: string[]; warnings: Severity[]; falseAlarms: Severity[]; sudden: Severity[];
+  /** Built kits are used up by the disaster they protect from. */
+  kitsBreak?: boolean;
 }[];
 
 /** Supplies and actions share one id space. */

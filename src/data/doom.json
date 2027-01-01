@@ -9,7 +9,8 @@
   },
   "acts": [
     { "name": "Early signs", "events": ["quiet", "quiet", "quiet", "drop", "drop", "daylight", "shop"], "warnings": ["minor", "minor"], "falseAlarms": ["minor"], "sudden": [] },
-    { "name": "Things get worse", "events": ["quiet", "quiet", "shop", "looting", "roadblock"], "warnings": ["major", "major", "major"], "falseAlarms": ["major"], "sudden": ["minor"] },
-    { "name": "The end", "events": ["quiet", "looting", "shop"], "warnings": ["major", "catastrophic", "catastrophic"], "falseAlarms": [], "sudden": ["major"] }
+    { "name": "Things get worse", "events": ["quiet", "quiet", "shop", "looting", "roadblock"], "warnings": ["minor", "major", "major"], "falseAlarms": ["major"], "sudden": ["minor"] },
+    { "name": "The end", "events": ["quiet", "looting", "shop"], "warnings": ["major", "major", "catastrophic"], "falseAlarms": [], "sudden": ["major"], "kitsBreak": true },
+    { "name": "No way back", "events": ["looting"], "warnings": ["major", "catastrophic", "catastrophic"], "falseAlarms": [], "sudden": ["major"], "kitsBreak": true }
   ]
 }

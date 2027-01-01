@@ -7,7 +7,10 @@
     "lighting": { "name": "Lighting", "needs": ["torch", "batteries"] },
     "protective": { "name": "Protective gear", "needs": ["masks", "gloves"] },
     "sanitation": { "name": "Sanitation", "needs": ["bleach", "soap"] },
-    "medical": { "name": "Medical", "needs": ["firstaid", "medicine"] }
+    "medical": { "name": "Medical", "needs": ["firstaid", "medicine"] },
+    "fire": { "name": "Fire control", "needs": ["extinguisher", "blanket"] },
+    "breathing": { "name": "Clean air", "needs": ["respirator", "goggles"] },
+    "shelter": { "name": "Shelter", "needs": ["tent", "sleepingbag"] }
   },
   "disasters": {
     "flood": {
@@ -21,6 +24,10 @@
     "pandemic": {
       "name": "Pandemic", "kit": "Medical preparedness kit", "needs": ["protective", "sanitation", "medical"],
       "severity": { "minor": ["protective"], "major": ["protective", "sanitation"], "catastrophic": ["protective", "sanitation", "medical"] }
+    },
+    "wildfire": {
+      "name": "Wildfire", "kit": "Extreme weather kit", "needs": ["fire", "breathing", "shelter"],
+      "severity": { "minor": ["fire"], "major": ["fire", "breathing"], "catastrophic": ["fire", "breathing", "shelter"] }
     }
   }
 }

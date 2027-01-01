@@ -7,7 +7,9 @@ export interface ActionDef {
   cards?: number; actions?: number; picks?: number;
   /** Supplies it lets you cache. */
   stash?: number;
-  effect?: string; singleUse?: boolean;
+  effect?: string;
+  /** Goes back to the pile when played, instead of your discard. */
+  singleUse?: boolean;
 }
 /** `wild` stands in for any missing supply. `copies` is per player. */
 export interface SupplyDef { name: string; copies?: number; wild?: boolean }
@@ -36,11 +38,15 @@ export interface Player {
   look: string[] | null;
   /** Lives that will be saved. */
   shield: number;
+  /** Times the discard pile became a new deck, and how many cards the last one had. */
+  shuffles: number; shuffled: number;
   /** Applied to the next turn, then reset. */
   handLoss: number; bonusActions: number; bonusPicks: number;
   /** Doom cards this player is looking at. */
   peek: DoomCard[] | null;
   out: boolean;
+  /** The round the last of the family died. */
+  fellOn: number | null;
 }
 
 export type DoomCard =
@@ -56,7 +62,9 @@ export interface Outcome {
   /** Who died, if anyone. */
   lost: string | null;
   /** Loose supplies spent, from hand or cache. */
-  usedUp: string[]; out: boolean;
+  usedUp: string[];
+  /** Names of built kits that broke. */
+  broke: string[]; out: boolean;
 }
 
 export interface GameState {
@@ -75,8 +83,8 @@ export interface GameState {
 
 export type Action =
   | { type: 'cache'; card: number }
-  /** `target` is a rival for Sabotage; `from` is a loose supply for Repack. */
-  | { type: 'play'; card: number; target?: number; from?: { cache: number; supply: number } }
+  /** `target` is a rival for Sabotage; `from` is a loose supply for Repack; `trash` is a hand card for Trash. */
+  | { type: 'play'; card: number; target?: number; trash?: number; from?: { cache: number; supply: number } }
   | { type: 'takeFaceUp' }
   | { type: 'look'; pile: 'supplies' | 'actions' }
   | { type: 'keep'; index: number }

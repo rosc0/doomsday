@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { config, disasters, events, isSupply, subKits, supplies } from '../rules/data.ts';
-import { alive, built, protection, ranking, score } from '../rules/game.ts';
+import { acts, cardName, config, disasters, events, isSupply, subKits, supplies } from '../rules/data.ts';
+import { alive, built, deckSize, protection, ranking, winners } from '../rules/game.ts';
 import type { Action, Cache, DoomCard, GameState, Outcome, Player } from '../rules/types.ts';
 import { Shelf } from './CachePanel.tsx';
 import { explain, Face } from './Cards.tsx';
@@ -39,8 +39,8 @@ const survivors = (p: Player) => (p.out ? 'Nobody left' : `${alive(p)} of ${p.fa
 
 export function Look({ cards, keep }: { cards: string[]; keep: (i: number) => void }) {
   return (
-    <Dialog title="Keep one">
-      <p>It joins your deck for a later hand.{isSupply(cards[0]) && ' The rest go on the face-up pile, where the next family can take them.'}</p>
+    <Dialog title="Take one">
+      <p>It goes into your hand.{isSupply(cards[0]) && ' The rest go on the face-up pile, where the next family can take them.'}</p>
       <div className="look">
         {cards.map((id, i) => (
           <button key={i} onClick={() => keep(i)}>
@@ -80,8 +80,9 @@ export function Brace({ game, me, send }: { game: GameState; me: Player; send: S
 }
 
 function outcomeText(o: Outcome): string {
-  if (o.lost) return `${o.lost} didn’t make it.`;
-  return o.saved ? 'The barricade saved a life.' : 'Everyone survived.';
+  if (o.lost) return `${o.lost} didn’t make it.${o.out ? ' That was the last of them.' : ''}`;
+  const broke = o.broke.length ? ` ${list(o.broke)} broke.` : '';
+  return (o.saved ? 'The barricade saved a life.' : 'Everyone survived.') + broke;
 }
 
 export function Reveal({ game, me, send }: { game: GameState; me: number; send: Send }) {
@@ -107,22 +108,61 @@ export function Reveal({ game, me, send }: { game: GameState; me: number; send: 
           return lines.length > 0 && <li key={i}><b>{p.name}</b> {lines.join(', ')}</li>;
         })}
       </ul>
-      <button className="go wide" onClick={() => send({ type: 'continue' })}>{game.round >= config.rounds ? 'See who won' : 'Next round'}</button>
+      <button className="go wide" onClick={() => send({ type: 'continue' })}>{game.players.filter((p) => !p.out).length <= 1 || game.players[me].out ? 'See who won' : 'Next round'}</button>
     </Dialog>
   );
 }
 
 export function GameOver({ game, me, restart }: { game: GameState; me: number; restart: () => void }) {
-  const order = ranking(game);
+  const won = winners(game);
+  const title = !won.includes(me) ? 'Your family is gone' : won.length > 1 ? 'You fell together' : 'You outlived them all';
+  const others = won.filter((i) => i !== me).map((i) => `the ${game.players[i].name}`);
   return (
-    <Dialog title={game.players[me].out ? 'Your family is gone' : order[0] === me ? 'Your family came through best' : `The ${game.players[order[0]].name} came through best`}>
+    <Dialog title={title}>
+      {others.length > 0 && <p>{won.includes(me) ? `It’s a draw with ${list(others)}.` : `${list(others).replace(/^t/, 'T')} ${won.length > 1 ? 'lasted longest, and fell together' : 'outlived everyone'}.`}</p>}
       <ol className="ranks">
-        {order.map((i) => {
+        {ranking(game).map((i) => {
           const p = game.players[i];
-          return <li key={i} className={i === me ? 'me' : ''}><b>{p.name}</b><span>{survivors(p)}</span><strong>{score(p)}</strong></li>;
+          return <li key={i} className={i === me ? 'me' : ''}><b>{p.name}</b><span>{p.fellOn ? `Lasted ${p.fellOn} rounds` : survivors(p)}</span></li>;
         })}
       </ol>
       <button className="go wide" onClick={restart}>Play again</button>
+    </Dialog>
+  );
+}
+
+const Tally = ({ cards }: { cards: string[] }) => (
+  <ul className="tally">
+    {[...new Set(cards)].sort((a, b) => Number(isSupply(a)) - Number(isSupply(b)) || cardName(a).localeCompare(cardName(b))).map((id) => (
+      <li key={id} className={isSupply(id) ? '' : 'action'}><Icon id={id} />{cardName(id)} <b>{cards.filter((c) => c === id).length}</b></li>
+    ))}
+  </ul>
+);
+
+export function DeckList({ me, close }: { me: Player; close: () => void }) {
+  const used = [...me.discard, ...me.played];
+  return (
+    <Dialog title={`Your ${deckSize(me)} cards`}>
+      <h3>Still to draw: {me.deck.length}</h3>
+      {me.deck.length ? <Tally cards={me.deck} /> : <p>None. Your discards get shuffled next time you draw.</p>}
+      <h3>Discarded: {used.length}</h3>
+      {used.length ? <Tally cards={used} /> : <p>None yet.</p>}
+      <h3>In your hand: {me.hand.length}</h3>
+      <button className="go wide" onClick={close}>Close</button>
+    </Dialog>
+  );
+}
+
+export function PickTrash({ hand, not, pick, cancel }: { hand: string[]; not: number; pick: (i: number) => void; cancel: () => void }) {
+  return (
+    <Dialog title="Trash which?">
+      <p>It leaves your deck, and you draw 2 cards.</p>
+      <div className="look">
+        {hand.map((id, i) => i !== not && !isSupply(id) && (
+          <button key={i} onClick={() => pick(i)}><span className="card action"><Face id={id} /></span><span>{explain(id)}</span></button>
+        ))}
+      </div>
+      <button className="wide" onClick={cancel}>Cancel</button>
     </Dialog>
   );
 }
@@ -192,9 +232,9 @@ export function KitList({ cache, close }: { cache: Cache; close: () => void }) {
 export function Rivals({ game, me, close }: { game: GameState; me: number; close: () => void }) {
   return (
     <Dialog title="Other families">
-      <p>You have {score(game.players[me])} points.</p>
+      <p>Outlive all of them to win.</p>
       {game.players.map((p, i) => i !== me && (
-        <div key={i}><h3>{p.name}: {score(p)} points, {survivors(p).toLowerCase()}</h3>{p.caches.map((c, j) => <Shelf key={j} cache={c} />)}</div>
+        <div key={i}><h3>{p.name}: {survivors(p).toLowerCase()}</h3>{!p.out && p.caches.map((c, j) => <Shelf key={j} cache={c} />)}</div>
       ))}
       <button className="go wide" onClick={close}>Close</button>
     </Dialog>
@@ -202,16 +242,15 @@ export function Rivals({ game, me, close }: { game: GameState; me: number; close
 }
 
 export function Help({ close, restart }: { close: () => void; restart: () => void }) {
-  const { points } = config;
   return (
-    <Dialog title="Keep your family alive">
+    <Dialog title="Outlive the others">
       <ol className="how">
-        <li><b>Pick {config.picksPerTurn} cards a turn.</b> Take the face-up supply now, or look at {config.lookAt} supplies or actions and keep one for later.</li>
-        <li><b>Play action cards.</b> You get {config.actionsPerTurn} actions a turn. Stash and Big haul let you cache supplies from your hand. Combine turns a full set into a kit that lasts.</li>
+        <li><b>Pick {config.picksPerTurn} cards a turn.</b> Take the face-up supply now, or look at {config.lookAt} supplies or actions and take one.</li>
+        <li><b>Play action cards.</b> You get {config.actionsPerTurn} actions a turn. Stash and Big haul let you cache supplies from your hand. Combine turns a full set into a kit that lasts. Shelving adds cache spots.</li>
         <li><b>Survive.</b> Each round ends with a doom card. In a disaster you use one cache, plus the supplies still in your hand. If anything is missing, you lose someone.</li>
       </ol>
-      <p>Loose supplies are used up when they save you. Kits are not. Warnings give you one round to prepare, but some are false alarms.</p>
-      <p>After {config.rounds} rounds, each person alive is worth {points.life} points, each kit {points.subKit} and each complete kit {points.completeKit}.</p>
+      <p>Loose supplies are used up when they save you. Built kits last until round {acts.findIndex((a) => a.kitsBreak) * config.roundsPerAct + 1}, then they break when used too.</p>
+      <p>Disasters keep getting worse. The last family with anyone alive wins.</p>
       <button className="go wide" onClick={close}>Play</button>
       <button className="wide" onClick={restart}>Start a new game</button>
     </Dialog>

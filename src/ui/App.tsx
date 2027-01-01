@@ -1,14 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { runBots } from '../rules/bots.ts';
 import { actions, cardName, isSupply } from '../rules/data.ts';
 import { blocked, createGame, reduce } from '../rules/game.ts';
 import type { Action, GameState } from '../rules/types.ts';
 import { CachePanel } from './CachePanel.tsx';
-import { explain, Face, Piles } from './Cards.tsx';
-import { Brace, GameOver, Help, KitList, Look, Peek, PickRival, PickSupply, Reveal, Rivals } from './Dialogs.tsx';
-import { Family, RoundTrack, Threat } from './Status.tsx';
+import { DeckCount, explain, Face, Piles, Riffle } from './Cards.tsx';
+import { Brace, DeckList, GameOver, Help, KitList, Look, Peek, PickRival, PickSupply, PickTrash, Reveal, Rivals } from './Dialogs.tsx';
+import { Family, Standing, Threat } from './Status.tsx';
 
-const SAVE = 'doomsday-3';
+const SAVE = 'doomsday-4';
 const ME = 0;
 const SEATS = [
   { name: 'You', bot: null },
@@ -26,7 +26,7 @@ export function App() {
   const [game, setGame] = useState(() => load() ?? newGame());
   const [past, setPast] = useState<GameState[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
-  const [dialog, setDialog] = useState<'help' | 'kits' | 'rivals' | 'sabotage' | 'repack' | null>(() => (load() ? null : 'help'));
+  const [dialog, setDialog] = useState<'help' | 'kits' | 'rivals' | 'sabotage' | 'repack' | 'trash' | 'deck' | null>(() => (load() ? null : 'help'));
 
   useEffect(() => { try { localStorage.setItem(SAVE, JSON.stringify(game)); } catch { /* play on without saving */ } }, [game]);
 
@@ -45,6 +45,7 @@ export function App() {
   const undo = () => { setGame(past[past.length - 1]); setPast(past.slice(0, -1)); setSelected(null); };
 
   const me = game.players[ME];
+  const shufflesSeen = useRef(me.shuffles);
   const card = selected === null ? undefined : me.hand[selected];
   const why = selected === null || !card ? null : blocked(game, me, selected);
   const use = () => {
@@ -53,22 +54,22 @@ export function App() {
     const { effect } = actions[card];
     if (effect === 'sabotage') return setDialog('sabotage');
     if (effect === 'repack') return setDialog('repack');
+    if (effect === 'trash') return setDialog('trash');
     send({ type: 'play', card: selected });
   };
   const canStash = me.stash > 0 && me.hand.some((_, i) => isSupply(me.hand[i]) && !blocked(game, me, i));
   const idle = me.picks < 1 && !canStash && !me.hand.some((_, i) => !blocked(game, me, i));
   const hint = canStash ? `Choose a supply to cache. ${me.stash} left.`
-    : idle ? 'Nothing left to do. Your hand stays with you until the doom card.' : 'Tap a card to see what it does.';
+    : idle ? 'Nothing left to do. Your hand stays with you until the doom card.' : me.shuffled ? `Your discards were shuffled into a new deck of ${me.shuffled} cards.` : 'Tap a card to see what it does.';
 
   return (
     <>
       <header>
         <h1>Doomsday</h1>
-        <RoundTrack game={game} />
         <nav>
-          <button className="quiet" onClick={() => setDialog('rivals')}>Rivals</button>
           <button className="quiet" onClick={() => setDialog('help')}>Help</button>
         </nav>
+        <Standing game={game} me={ME} open={() => setDialog('rivals')} />
       </header>
       <main>
         <div className="col">
@@ -80,6 +81,11 @@ export function App() {
       </main>
 
       <footer>
+        {me.shuffled > 0 && me.shuffles > shufflesSeen.current && <Riffle key={me.shuffles} count={me.shuffled} />}
+        <div className="purse">
+          <DeckCount me={me} open={() => setDialog('deck')} />
+          <span className="left" data-testid="left"><b>{me.actions}</b> {me.actions === 1 ? 'action' : 'actions'} <b>{me.picks}</b> {me.picks === 1 ? 'pick' : 'picks'}</span>
+        </div>
         <div className="hand" role="group" aria-label="Your hand">
           {me.hand.map((id, i) => (
             <button key={`${i}-${id}`} aria-pressed={selected === i} onClick={() => setSelected(selected === i ? null : i)}
@@ -92,7 +98,6 @@ export function App() {
             : hint}
         </p>
         <div className="turn">
-          <span className="left" data-testid="left"><b>{me.actions}</b> {me.actions === 1 ? 'action' : 'actions'}<br /><b>{me.picks}</b> {me.picks === 1 ? 'pick' : 'picks'}</span>
           {past.length > 0 && !card ? <button onClick={undo}>Undo</button>
             : <button className={card && !why ? 'go' : ''} disabled={!card || !!why} onClick={use}>{card && !isSupply(card) ? 'Play it' : 'Cache it'}</button>}
           <button className={idle ? 'go' : ''} onClick={() => send({ type: 'endTurn' })}>End turn</button>
@@ -110,6 +115,10 @@ export function App() {
       {dialog === 'repack' && selected !== null && (
         <PickSupply me={me} cancel={close} pick={(cache, supply) => { send({ type: 'play', card: selected, from: { cache, supply } }); close(); }} />
       )}
+      {dialog === 'trash' && selected !== null && (
+        <PickTrash hand={me.hand} not={selected} cancel={close} pick={(trash) => { send({ type: 'play', card: selected, trash }); close(); }} />
+      )}
+      {dialog === 'deck' && <DeckList me={me} close={close} />}
       {dialog === 'kits' && <KitList cache={me.caches[me.active]} close={close} />}
       {dialog === 'rivals' && <Rivals game={game} me={ME} close={close} />}
       {dialog === 'help' && <Help close={close} restart={restart} />}

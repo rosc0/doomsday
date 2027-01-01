@@ -14,5 +14,11 @@
   "soap": { "name": "Soap" },
   "firstaid": { "name": "First aid" },
   "medicine": { "name": "Medicine" },
+  "extinguisher": { "name": "Fire spray" },
+  "blanket": { "name": "Fire blanket" },
+  "respirator": { "name": "Respirator" },
+  "goggles": { "name": "Goggles" },
+  "tent": { "name": "Tent" },
+  "sleepingbag": { "name": "Sleeping bag" },
   "tape": { "name": "Duct tape", "wild": true }
 }
