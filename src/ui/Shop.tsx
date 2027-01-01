@@ -35,7 +35,7 @@ function Recipes(props: Props) {
               <Icon id={id} /><h2>{d.name}</h2>{!owned && <span>{ready} of {d.needs.length}</span>}
               {owned ? <span>Complete</span>
                 : <button className="go" disabled={!canComplete(me, id)} onClick={() => send({ type: 'complete', id })}>
-                  Complete kit ${config.completeKitCost}
+                  Complete ${config.completeKitCost}
                 </button>}
             </div>
             {d.needs.map((n) => {

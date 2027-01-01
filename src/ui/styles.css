@@ -66,7 +66,7 @@ main { display: grid; gap: 14px; padding: 4px 16px 20px; max-width: 1240px; marg
 .shop > :last-child { border-radius: 0 0 8px 8px; }
 .note { font-size: 15px; font-weight: 600; color: #8c1c0d; }
 .recipe .head { display: flex; align-items: center; gap: 8px; color: #fff; padding: 6px 8px 6px 12px; border-radius: 6px; }
-.recipe .head h2 { flex: 1; } .recipe .head span { font-size: 14px; font-weight: 700; }
+.recipe .head h2 { flex: 1 0 auto; } .recipe .head span, .recipe .head button { flex: none; } .recipe .head span { font-size: 14px; font-weight: 700; }
 .recipe .head button { font-size: 14px; border-color: transparent; }
 .recipe .sub { padding: 10px 2px; border-bottom: 1px solid #cbd6e0; }
 .recipe .sub:last-child { border: 0; padding-bottom: 2px; }
