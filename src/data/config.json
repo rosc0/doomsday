@@ -25,6 +25,7 @@
   "cacheCapacity": 3,
   "maxCaches": 4,
   "completeKitSlots": 2,
-  "copiesPerPlayer": 1,
+  "supplyCopies": 3,
+  "actionCopies": 1,
   "warningRounds": 2
 }

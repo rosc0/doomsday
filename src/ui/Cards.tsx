@@ -50,7 +50,7 @@ export function Piles({ game, me, send }: { game: GameState; me: Player; send: (
         <span className="card supply">{top && <Face id={top} have={supplyInReach(me)} />}</span>
         <b>Take it</b><span>Into your hand</span>
       </button>
-      <button disabled={off} onClick={() => send({ type: 'look', pile: 'supplies' })}>
+      <button disabled={off || !top} onClick={() => send({ type: 'look', pile: 'supplies' })}>
         <span className="card back"><Icon id="crate" /></span>
         <b>Supplies</b><span>See {config.lookAt}, take 1</span>
       </button>

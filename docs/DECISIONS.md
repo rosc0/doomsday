@@ -36,6 +36,7 @@ These fill the gaps, and are starting points for playtesting.
 | Your hand | What you don't play stays in hand until the doom card, then is discarded at the start of your next turn |
 | Face-up supplies | A pick takes the top card into your hand now |
 | Face-down supplies | A pick looks at 5 and takes 1 into your hand. The other 4 go face up |
+| Supply stock | 3 of each per player (9 batteries, and 4 or 5 of anything that treats people), so 282 with four families. At 1 each the piles were nearly empty by round 20 |
 | Gaining action cards | A separate face-down pile: a pick looks at 5 and takes 1 into your hand. Added so decks can still grow |
 | Caching | Stash caches up to 2 supplies, Big haul up to 3 |
 | Combining | Combine builds every small kit it can in a cache. Blueprint (2 in the pile) joins a disaster's 3 small kits into the full kit. Field kit builds a small one straight from your hand. The supplies used go back to the pile |
@@ -57,21 +58,21 @@ From 100 simulated games with four bots (`npm run simulate -- 100`). "Ready" mea
 
 | Stage | Ready |
 | --- | --- |
-| Early signs | 60% |
-| Things get worse | 35% |
-| The end | 30% |
-| No way back | 17% |
+| Early signs | 66% |
+| Things get worse | 41% |
+| The end | 40% |
+| No way back | 23% |
 
 | Round | 10 | 15 | 20 | 25 | 30 | 35 |
 | --- | --- | --- | --- | --- | --- | --- |
-| People alive per family | 4.0 | 3.8 | 3.6 | 3.2 | 2.0 | 0.7 |
+| People alive per family | 4.0 | 3.9 | 3.6 | 3.3 | 2.8 | 1.6 |
 
-Half of games end by round 34, and about 17% are draws (over 400 games). About two in three injuries are healed.
+Half of games end by round 38, and about 10% are draws (over 400 games). About 70% of injuries are healed.
 
 What the tests showed:
 
 - With a bed that lasts forever, nobody died for 20 rounds and then everyone collapsed at once. Making each bed serve one patient, and putting more sudden disasters in the middle of the game, spread the losses out.
-- A bot that sometimes takes a hit on purpose to save supplies wins about as often as the ones that always cover (27% against 22 to 25%, over 400 games), so neither is clearly better.
+- A bot that sometimes takes a hit on purpose to save supplies wins about as often as the ones that always cover (27% against 24 to 25%, over 400 games), so neither is clearly better.
 - Bots don't use intel to decide when to gamble. That is untested.
 - A fourth starting cache spot or a sixth card in hand are the next levers if it feels too hard.
 

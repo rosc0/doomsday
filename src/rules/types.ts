@@ -11,7 +11,7 @@ export interface ActionDef {
   /** Goes back to the pile when played, instead of your discard. */
   singleUse?: boolean;
 }
-/** `copies` is per player. */
+/** `copies` is relative to other supplies. The config sets how many that is per player. */
 export interface SupplyDef { name: string; copies?: number }
 /** `hurt` is what happens to someone who takes the hit when this is missing. */
 export interface SubKitDef { name: string; needs: string[]; hurt: string }

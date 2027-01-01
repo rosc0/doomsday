@@ -388,3 +388,13 @@ test('runBots hands control back to a person', () => {
   s = runBots(reduce(s, end));
   assert.ok(s.phase === 'reveal' || s.current === 0);
 });
+
+test('supplies last the whole game', () => {
+  for (let seed = 1; seed <= 10; seed++) {
+    let s = createGame(['specialist', 'generalist', 'engineer', 'generalist'].map((bot) => ({ name: bot, bot })), seed);
+    while (s.phase !== 'over') {
+      s = play(s, botAction(s));
+      if (s.round <= 30) assert.ok(s.faceDown.length + s.faceUp.length >= config.lookAt, `ran low in round ${s.round}`);
+    }
+  }
+});

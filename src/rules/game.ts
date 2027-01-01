@@ -182,10 +182,10 @@ export function createGame(seats: { name: string; bot: string | null }[], seed: 
     pending: null, doomNow: null, outcomes: [], died: [], log: [],
   };
   s.doomDecks = acts.map((_, i) => dealDoom(s, i));
-  const pile = (defs: Record<string, { copies?: number }>) => shuffle(s, Object.entries(defs).flatMap(([id, def]) =>
-    Array<string>(Math.round((def.copies ?? 1) * config.copiesPerPlayer * seats.length)).fill(id)));
-  s.faceDown = pile(supplies);
-  s.actionPile = pile(actions);
+  const pile = (defs: Record<string, { copies?: number }>, perPlayer: number) => shuffle(s, Object.entries(defs).flatMap(([id, def]) =>
+    Array<string>(Math.round((def.copies ?? 1) * perPlayer * seats.length)).fill(id)));
+  s.faceDown = pile(supplies, config.supplyCopies);
+  s.actionPile = pile(actions, config.actionCopies);
   turnUp(s);
   s.players = seats.map(({ name, bot }) => ({
     name, bot, hand: [], played: [], discard: [],
