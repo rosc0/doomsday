@@ -11,6 +11,7 @@ npm install
 npm run build      # then open dist/index.html
 npm test
 npm run simulate   # bots play 400 games and report balance
+npm run simulate -- 100 '{"config.handSize":6}'   # the same, with settings copied from the game
 ```
 
 - [docs/DESIGN.md](docs/DESIGN.md): the original game design document

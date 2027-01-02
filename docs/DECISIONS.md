@@ -52,6 +52,10 @@ These fill the gaps, and are starting points for playtesting.
 | Lookout | Shows the coming disaster's true severity and the next 3 doom cards, and that stays on screen |
 | Comms | One sub-kit serves both flood and blackout |
 
+## Finding the sweet spot
+
+The settings screen changes almost every number here for the next game, and can test them with 100 bot games. "Copy my settings" gives a short text with only the changes, which `npm run simulate` also accepts. To make a set the new normal, change the files in `src/data`.
+
 ## Balance
 
 From 100 simulated games with four bots (`npm run simulate -- 100`). "Ready" means a family could cover everything a disaster asked for.

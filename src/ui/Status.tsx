@@ -60,7 +60,7 @@ export function Threat({ game, me }: { game: GameState; me: Player }) {
   if (!pending) {
     return (
       <section className="threat clear">
-        <p><b>{act.name}.</b> {act.fullKitsBreak ? 'All kits now break when used.' : act.kitsBreak ? 'Small kits now break when used.' : act.sudden.length ? 'No warning, but stay ready.' : 'No warnings yet.'}</p>
+        <p><b>{act.name}.</b> {act.fullKitsBreak ? 'All kits now break when used.' : act.kitsBreak ? 'Small kits now break when used.' : Object.values(act.sudden).some((n) => n > 0) ? 'No warning, but stay ready.' : 'No warnings yet.'}</p>
         <Intel next={me.intel.next} />
       </section>
     );

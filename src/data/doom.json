@@ -8,9 +8,33 @@
     "shop": { "name": "Abandoned shop", "text": "Everyone has one more pick next turn." }
   },
   "acts": [
-    {"name": "Early signs", "rounds": 8, "events": ["quiet", "quiet", "quiet", "drop", "drop", "daylight", "shop"], "warnings": ["minor", "minor"], "falseAlarms": ["major"], "sudden": []},
-    {"name": "Things get worse", "rounds": 7, "events": ["shop"], "warnings": ["major", "catastrophic"], "falseAlarms": ["catastrophic"], "sudden": ["major", "major", "major", "catastrophic"], "kitsBreak": true},
-    {"name": "The end", "rounds": 6, "events": ["looting", "shop"], "warnings": ["major", "catastrophic"], "falseAlarms": ["catastrophic"], "sudden": ["major", "major", "catastrophic"], "kitsBreak": true},
-    {"name": "No way back", "rounds": 99, "events": [], "warnings": ["catastrophic"], "falseAlarms": [], "sudden": ["major", "catastrophic", "catastrophic"], "kitsBreak": true, "fullKitsBreak": true}
+    {
+      "name": "Early signs", "rounds": 8, "kitsBreak": false, "fullKitsBreak": false,
+      "warnings": {"minor": 2, "major": 0, "catastrophic": 0},
+      "falseAlarms": {"minor": 0, "major": 1, "catastrophic": 0},
+      "sudden": {"minor": 0, "major": 0, "catastrophic": 0},
+      "events": {"quiet": 3, "drop": 2, "looting": 0, "roadblock": 0, "daylight": 1, "shop": 1}
+    },
+    {
+      "name": "Things get worse", "rounds": 7, "kitsBreak": true, "fullKitsBreak": false,
+      "warnings": {"minor": 0, "major": 1, "catastrophic": 1},
+      "falseAlarms": {"minor": 0, "major": 0, "catastrophic": 1},
+      "sudden": {"minor": 0, "major": 3, "catastrophic": 1},
+      "events": {"quiet": 0, "drop": 0, "looting": 0, "roadblock": 0, "daylight": 0, "shop": 1}
+    },
+    {
+      "name": "The end", "rounds": 6, "kitsBreak": true, "fullKitsBreak": false,
+      "warnings": {"minor": 0, "major": 1, "catastrophic": 1},
+      "falseAlarms": {"minor": 0, "major": 0, "catastrophic": 1},
+      "sudden": {"minor": 0, "major": 2, "catastrophic": 1},
+      "events": {"quiet": 0, "drop": 0, "looting": 1, "roadblock": 0, "daylight": 0, "shop": 1}
+    },
+    {
+      "name": "No way back", "rounds": 99, "kitsBreak": true, "fullKitsBreak": true,
+      "warnings": {"minor": 0, "major": 0, "catastrophic": 1},
+      "falseAlarms": {"minor": 0, "major": 0, "catastrophic": 0},
+      "sudden": {"minor": 0, "major": 1, "catastrophic": 2},
+      "events": {"quiet": 0, "drop": 0, "looting": 0, "roadblock": 0, "daylight": 0, "shop": 0}
+    }
   ]
 }

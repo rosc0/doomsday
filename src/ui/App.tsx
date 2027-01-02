@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { runBots } from '../rules/bots.ts';
-import { actions, cardName, isSupply } from '../rules/data.ts';
+import { actions, applySettings, cardName, config, isSupply } from '../rules/data.ts';
 import { blocked, createGame, findCure, freeBeds, reduce } from '../rules/game.ts';
 import type { Action, GameState } from '../rules/types.ts';
 import { CachePanel } from './CachePanel.tsx';
 import { DeckCount, explain, Face, Piles, Riffle, supplyInReach } from './Cards.tsx';
 import { Brace, DeckList, GameOver, Help, KitList, Look, Peek, PickRival, PickSupply, Patient, PickTrash, Reveal, Rivals } from './Dialogs.tsx';
+import { Icon } from './icons.tsx';
+import { savedSettings, Settings } from './Settings.tsx';
 import { Camp, Family, Standing, Threat } from './Status.tsx';
 
 const SAVE = 'doomsday-6';
@@ -17,16 +19,28 @@ const SEATS = [
 /** Actions that show nothing new, so they can be taken back. */
 const UNDOABLE = new Set(['cache', 'selectCache']);
 
-const newGame = () => createGame(SEATS, Number(new URLSearchParams(location.search).get('seed')) || Date.now() % 2147483647);
+function newGame() {
+  applySettings(savedSettings());
+  return createGame(SEATS.slice(0, config.rivals + 1), Number(new URLSearchParams(location.search).get('seed')) || Date.now() % 2147483647);
+}
+/** The saved game, with the settings it was started with put in play. */
 function load(): GameState | null {
-  try { return JSON.parse(localStorage.getItem(SAVE) ?? 'null'); } catch { return null; }
+  try {
+    const game = JSON.parse(localStorage.getItem(SAVE) ?? 'null') as GameState | null;
+    if (game) applySettings(game.settings ?? {});
+    return game;
+  } catch { return null; }
+}
+
+function localStorageHas(key: string): boolean {
+  try { return localStorage.getItem(key) !== null; } catch { return false; }
 }
 
 export function App() {
   const [game, setGame] = useState(() => load() ?? newGame());
   const [past, setPast] = useState<GameState[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
-  const [dialog, setDialog] = useState<'help' | 'kits' | 'rivals' | 'sabotage' | 'repack' | 'trash' | 'deck' | null>(() => (load() ? null : 'help'));
+  const [dialog, setDialog] = useState<'help' | 'kits' | 'rivals' | 'sabotage' | 'repack' | 'trash' | 'deck' | 'settings' | null>(() => (localStorageHas(SAVE) ? null : 'help'));
 
   const [patient, setPatient] = useState<number | null>(null);
 
@@ -73,6 +87,7 @@ export function App() {
       <header>
         <h1>Doomsday</h1>
         <nav>
+          <button className="quiet" aria-label="Settings" onClick={() => setDialog('settings')}><Icon id="gear" /></button>
           <button className="quiet" onClick={() => setDialog('help')}>Help</button>
         </nav>
         <Standing game={game} me={ME} open={() => setDialog('rivals')} />
@@ -129,6 +144,7 @@ export function App() {
       {dialog === 'deck' && <DeckList me={me} close={close} />}
       {dialog === 'kits' && <KitList cache={me.caches[me.active]} close={close} />}
       {dialog === 'rivals' && <Rivals game={game} me={ME} close={close} />}
+      {dialog === 'settings' && <Settings close={close} play={restart} />}
       {dialog === 'help' && <Help close={close} restart={restart} />}
     </>
   );

@@ -17,11 +17,16 @@
     "Nan",
     "Jo",
     "Sam",
-    "Pip"
+    "Pip",
+    "Max",
+    "Ivy"
   ],
+  "familySize": 4,
+  "rivals": 3,
   "roundsToLive": 3,
   "bedRounds": 2,
   "maxBeds": 1,
+  "bedsLast": false,
   "cacheCapacity": 3,
   "maxCaches": 4,
   "completeKitSlots": 2,

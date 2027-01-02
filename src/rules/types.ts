@@ -1,4 +1,17 @@
 export type Severity = 'minor' | 'major' | 'catastrophic';
+/** Changes from the default settings, by path, such as `config.handSize`. */
+export type Overrides = Record<string, number | boolean>;
+
+export interface Act {
+  name: string; rounds: number;
+  /** How many of each card its doom deck holds. */
+  warnings: Record<Severity, number>; falseAlarms: Record<Severity, number>; sudden: Record<Severity, number>;
+  events: Record<string, number>;
+  /** Small kits are used up by the disaster they protect from. */
+  kitsBreak: boolean;
+  /** Full kits break too. */
+  fullKitsBreak: boolean;
+}
 
 export interface ActionDef {
   name: string; text: string;
@@ -7,6 +20,8 @@ export interface ActionDef {
   cards?: number; actions?: number; picks?: number;
   /** Supplies it lets you cache. */
   stash?: number;
+  /** What the effect adds or shows, where that can vary. */
+  amount?: number;
   effect?: string;
   /** Goes back to the pile when played, instead of your discard. */
   singleUse?: boolean;
@@ -84,6 +99,8 @@ export interface Outcome {
 }
 
 export interface GameState {
+  /** Settings this game was started with. */
+  settings: Overrides;
   /** turn: `current` is playing. brace: `current` decides how to face the disaster. reveal: showing `doomNow`. */
   phase: 'turn' | 'brace' | 'reveal' | 'over';
   rng: number; round: number; current: number;

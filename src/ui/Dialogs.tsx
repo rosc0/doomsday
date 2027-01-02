@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { acts, cardName, config, disasters, events, injuries, isSupply, subKits, supplies } from '../rules/data.ts';
+import { actions, acts, cardName, config, disasters, events, injuries, isSupply, plural, subKits, supplies } from '../rules/data.ts';
 import { actOf, alive, badPlan, built, deckSize, defaultChoices, findCure, firstRound, freeBeds, protection, ranking, threat, winners } from '../rules/game.ts';
 import type { Action, Cache, Choice, DoomCard, GameState, Outcome, Player } from '../rules/types.ts';
 import { Shelf } from './CachePanel.tsx';
@@ -9,7 +9,6 @@ import { outlook } from './Status.tsx';
 
 type Send = (a: Action) => void;
 const names = (ids: string[]) => ids.map((id) => subKits[id].name).join(', ');
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 function Dialog({ title, sign, small, children }: { title: string; sign?: string; small?: boolean; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
@@ -80,7 +79,7 @@ export function Brace({ game, me, send }: { game: GameState; me: Player; send: S
     const f = me.family[c];
     const before = choices.slice(0, i).includes(c);
     const { hurt } = subKits[needs[i]];
-    return f.hurt || before ? `${f.name} is already hurt. This would kill them.` : `${f.name} ends up ${injuries[hurt].name.toLowerCase()}. ${config.roundsToLive} rounds to get a bed and ${cures(hurt)}.`;
+    return f.hurt || before ? `${f.name} is already hurt. This would kill them.` : `${f.name} ends up ${injuries[hurt].name.toLowerCase()}. ${plural(config.roundsToLive, 'round')} to get a bed and ${cures(hurt)}.`;
   };
   return (
     <Dialog title={describe(doom).title} sign={doom.disaster} small>
@@ -140,7 +139,7 @@ export function Patient({ me, person, send, close }: { me: Player; person: numbe
         <li className={f.bed ? 'ok' : ''}><Icon id="bed" /><span>{f.bed ? 'In the medical bed' : freeBeds(me) ? 'The bed is free' : taken ? `${taken.name} is in the bed` : 'You need a Medical bed card. Look in the action pile.'}</span></li>
         <li className={has ? 'ok' : ''}><Icon id={cure} /><span>{supplies[cure].name}{has ? ' ready' : ': find one and keep it in your hand or a cache'}</span></li>
       </ul>
-      {!f.bed && <button className={`wide ${freeBeds(me) ? 'go' : ''}`} disabled={!freeBeds(me)} onClick={() => send({ type: 'useBed', person })}>Put in bed (+{config.bedRounds} rounds)</button>}
+      {!f.bed && <button className={`wide ${freeBeds(me) ? 'go' : ''}`} disabled={!freeBeds(me)} onClick={() => send({ type: 'useBed', person })}>Put in bed{config.bedRounds > 0 && ` (+${plural(config.bedRounds, 'round')})`}</button>}
       {f.bed && <button className={`wide ${has && me.actions ? 'go' : ''}`} disabled={!has || !me.actions} onClick={() => { send({ type: 'treat', person }); close(); }}>{me.actions || !has ? `Use ${supplies[cure].name.toLowerCase()} (1 action)` : 'No actions left this turn'}</button>}
       <button className="wide" onClick={close}>Close</button>
     </Dialog>
@@ -164,7 +163,7 @@ export function Reveal({ game, me, send }: { game: GameState; me: number; send: 
   const news = game.log.filter((l) => l.round === game.round && /^(built|lost|found|opened|healed)/.test(l.text));
   return (
     <Dialog title={doom.kind === 'warning' ? `${disasters[doom.disaster].name} warning` : title} sign={sign}>
-      {doom.kind === 'warning' ? <p>You have {config.warningRounds} rounds to prepare.</p> : doom.kind !== 'disaster' && <p>{text}</p>}
+      {doom.kind === 'warning' ? <p>You have {plural(config.warningRounds, 'round')} to prepare.</p> : doom.kind !== 'disaster' && <p>{text}</p>}
       {coming && <p>{outlook(coming)}</p>}
       {(game.died.length > 0 || game.outcomes.length > 0) && (
         <ul className="results">
@@ -229,7 +228,7 @@ export function DeckList({ me, close }: { me: Player; close: () => void }) {
 export function PickTrash({ hand, not, pick, cancel }: { hand: string[]; not: number; pick: (i: number) => void; cancel: () => void }) {
   return (
     <Dialog title="Trash which?">
-      <p>It leaves your deck, and you draw 2 cards.</p>
+      <p>It leaves your deck, and you draw {plural(actions.trash.cards ?? 0, 'card')}.</p>
       <div className="look">
         {hand.map((id, i) => i !== not && !isSupply(id) && (
           <button key={i} className="action" onClick={() => pick(i)}><Icon id={id} /><span><b>{cardName(id)}</b>{explain(id)}</span></button>
@@ -262,7 +261,7 @@ export function PickRival({ game, me, pick, cancel }: { game: GameState; me: num
         {game.players.map((p, i) => {
           const loose = p.caches.flatMap((c) => c.supplies).length;
           return i !== me && !p.out && (
-            <button key={i} disabled={!loose} onClick={() => pick(i)}><b>{p.name}</b><span>{plural(loose, 'loose supply').replace('supplys', 'supplies')}</span></button>
+            <button key={i} disabled={!loose} onClick={() => pick(i)}><b>{p.name}</b><span>{plural(loose, 'loose supply')}</span></button>
           );
         })}
       </div>
@@ -314,17 +313,20 @@ export function Rivals({ game, me, close }: { game: GameState; me: number; close
   );
 }
 
+/** How long a kind of kit holds, from the first act that breaks it. */
+const lasts = (kind: string, act: number) => (act < 0 ? `${kind} last all game.` : act === 0 ? `${kind} break when used.` : `${kind} last until round ${firstRound(act)}, then break when used.`);
+
 export function Help({ close, restart }: { close: () => void; restart: () => void }) {
   return (
     <Dialog title="Outlive the others">
       <ol className="how">
-        <li><b>Pick {config.picksPerTurn} cards a turn.</b> Take the face-up supply now, or look at {config.lookAt} supplies or actions and take one.</li>
-        <li><b>Play action cards.</b> You get {config.actionsPerTurn} actions a turn. Stash and Big haul cache supplies. Combine makes small kits. The rarer Blueprint joins three into a full kit.</li>
+        <li><b>Pick {plural(config.picksPerTurn, 'card')} a turn.</b> Take the face-up supply now, or look at {config.lookAt} supplies or actions and take one.</li>
+        <li><b>Play action cards.</b> You get {plural(config.actionsPerTurn, 'action')} a turn. Stash and Big haul cache supplies. Combine makes small kits. The rarer Blueprint joins three into a full kit.</li>
         <li><b>Face disasters.</b> Use one cache and the supplies in your hand. For each thing it asks for, spend supplies or choose who takes the hit.</li>
-        <li><b>Treat the hurt.</b> They have {config.roundsToLive} rounds. Put them in a medical bed, then use the right supply. Each bed is for one patient. A second hit kills.</li>
+        <li><b>Treat the hurt.</b> They have {plural(config.roundsToLive, 'round')}. Put them in a medical bed, then use the right supply. {!config.bedsLast && 'Each bed is for one patient. '}A second hit kills.</li>
       </ol>
       <p>Warnings don’t say how bad it will be. Lookout tells you, so you know when to save your supplies.</p>
-      <p>Small kits last until round {firstRound(acts.findIndex((a) => a.kitsBreak))} and full kits until round {firstRound(acts.findIndex((a) => a.fullKitsBreak))}. After that they break when used. The last family alive wins.</p>
+      <p>{lasts('Small kits', acts.findIndex((a) => a.kitsBreak))} {lasts('Full kits', acts.findIndex((a) => a.fullKitsBreak))} The last family alive wins.</p>
       <button className="go wide" onClick={close}>Play</button>
       <button className="wide" onClick={restart}>Start a new game</button>
     </Dialog>

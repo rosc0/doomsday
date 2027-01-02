@@ -40,7 +40,7 @@ test('data refers only to things that exist, and every supply belongs to a kit',
     for (const n of [...d.needs, ...Object.values(d.severity).flat()]) assert.ok(subKits[n], n);
     for (const needs of Object.values(d.severity)) for (const n of needs) assert.ok(d.needs.includes(n), n);
   }
-  for (const a of acts) for (const e of a.events) assert.ok(events[e], e);
+  for (const a of acts) for (const e of Object.keys(a.events)) assert.ok(events[e], e);
   for (const id of Object.keys(config.startingDeck)) assert.ok(supplies[id] ?? actions[id], id);
   for (const id of Object.keys(actions)) assert.ok(!isSupply(id), `${id} is both a supply and an action`);
   for (const st of Object.values(styles)) for (const id of Object.keys(st.likes)) assert.ok(actions[id], id);
@@ -318,7 +318,7 @@ test('trash swaps an action card for two new cards', () => {
 
 test('one-use cards leave your deck, and shelving adds spots', () => {
   const t = play(holding('shelving', 'run'), { type: 'play', card: 0 }, { type: 'play', card: 0 });
-  assert.equal(t.players[0].caches[0].capacity, config.cacheCapacity + 2);
+  assert.equal(t.players[0].caches[0].capacity, config.cacheCapacity + actions.shelving.amount!);
   assert.equal(t.players[0].hand.length, 2);
   assert.ok(t.players[0].hand.every(isSupply));
   assert.deepEqual(t.players[0].played, []);
